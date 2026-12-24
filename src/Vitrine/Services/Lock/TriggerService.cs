@@ -16,6 +16,7 @@ public sealed class TriggerService : IDisposable
     private readonly ConfigStore _store;
     private readonly DispatcherTimer _timer;
     private readonly HwndSource _msgWindow;
+    private readonly bool _active;
     private readonly HashSet<string> _firedToday = new();
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
     private bool _hotkeyRegistered;
@@ -24,20 +25,24 @@ public sealed class TriggerService : IDisposable
     /// <summary>Warum das Tastenkürzel nicht sperrt (unlesbar, von Windows reserviert, belegt), für Infobereich und Übersicht; null = geht oder leer.</summary>
     public string? HotkeyError { get; private set; }
 
-    /// <param name="active">false nur für die Screenshots: kein Tastenkürzel, kein Leerlauf, kein Zeitplan – nie sperren.</param>
+    /// <param name="active">
+    /// false nur für Screenshots und Tests: kein Tastenkürzel, kein Leerlauf, kein Zeitplan – nie sperren. Ob das Tastenkürzel lesbar
+    /// ist, steht trotzdem in <see cref="HotkeyError"/>.
+    /// </param>
     public TriggerService(LockController lockController, ConfigStore store, bool active = true)
     {
         _lock = lockController;
         _store = store;
+        _active = active;
 
         // Unsichtbares Nachrichtenfenster für RegisterHotKey
         _msgWindow = new HwndSource(new HwndSourceParameters("Vitrine.Hotkeys") { Width = 0, Height = 0, WindowStyle = 0 });
         _msgWindow.AddHook(WndProc);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        if (!active) return;
         RegisterHotkey(store.Current.Lock.Hotkey);
         var ui = Dispatcher.CurrentDispatcher;
         store.Changed += cfg => ui.BeginInvoke(() => RegisterHotkey(cfg.Lock.Hotkey));
+        if (!active) return;
 
         // Win+L: Hook nur, solange die Einstellung an ist (DisableLockWorkstation setzt der LockController)
         _winL.Pressed += () => ui.BeginInvoke(() =>
@@ -56,7 +61,7 @@ public sealed class TriggerService : IDisposable
         if (_hotkeyRegistered) { Native.UnregisterHotKey(_msgWindow.Handle, HotkeyId); _hotkeyRegistered = false; }
         HotkeyError = Hotkey.Problem(text);
         var hk = Hotkey.Parse(text);
-        if (HotkeyError is not null || hk.IsEmpty) return;
+        if (HotkeyError is not null || hk.IsEmpty || !_active) return;
         _hotkeyRegistered = Native.RegisterHotKey(_msgWindow.Handle, HotkeyId, hk.Modifiers | Native.MOD_NOREPEAT, hk.VirtualKey);
         if (!_hotkeyRegistered) HotkeyError = UI.Loc.Error(ErrorCodes.HotkeyInUse, Hotkey.Display(text));
     }

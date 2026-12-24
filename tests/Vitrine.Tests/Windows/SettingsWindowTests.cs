@@ -59,6 +59,7 @@ public sealed class SettingsWindowTests
         public int Closed { get; private set; }
 
         public LockController Lock => _lock;
+        public TriggerService Triggers => _triggers;
         public SessionInfo Session => _session;
 
         // Richtlinien (Attrappe): Pfad wie „Lock.IdleMinutes“ → Wert
@@ -403,6 +404,27 @@ public sealed class SettingsWindowTests
         Assert.Equal(("LAB\\supervisor", "windows", "0 -> 17"), (saved.Actor, saved.Method, saved.Data!["Lock.IdleMinutes"]));
     });
 
+    [Fact]
+    public Task Unlesbares_Tastenkuerzel_steht_in_der_Uebersicht() => WpfHost.RunAsync("en", async () =>
+    {
+        const string problem = "Shortcut: “Ctrl-Alt-L” cannot be read and is ignored. (VIT-0015)";
+        using var setup = new Setup();
+        var w = setup.Open();
+        Assert.Null(setup.Triggers.HotkeyError);
+        Assert.DoesNotContain(problem, Texts(w.Notices));
+
+        setup.Policy["Lock.Hotkey"] = "Ctrl-Alt-L";
+        await setup.ReloadAsync(w);
+        Assert.Equal(problem, setup.Triggers.HotkeyError);
+        Assert.Contains(problem, Texts(w.Notices));
+        using (var atStart = new TriggerService(setup.Lock, setup.Store, active: false)) Assert.Equal(problem, atStart.HotkeyError);
+
+        setup.Policy.Clear();
+        await setup.ReloadAsync(w);
+        Assert.Null(setup.Triggers.HotkeyError);
+        w.CloseNow();
+    });
+
     /// <summary>Der Hinweis auf geänderte Richtlinien ist die längste feste Meldung; sie verschwand unter den Schaltflächen.</summary>
     [Theory]
     [InlineData("en")]
@@ -468,6 +490,9 @@ public sealed class SettingsWindowTests
 
     private static IEnumerable<SettingCard> Cards(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
         .SelectMany(c => (c is SettingCard card ? new[] { card } : []).Concat(Cards(c)));
+
+    private static IEnumerable<string> Texts(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
+        .SelectMany(c => c is TextBlock text ? [text.Text] : Texts(c));
 
     private static IEnumerable<TextBox> Boxes(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
         .SelectMany(c => c is TextBox box ? [box] : Boxes(c));
