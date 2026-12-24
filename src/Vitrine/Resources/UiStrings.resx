@@ -860,6 +860,9 @@ Renamed to .scr: screen saver</value>
   <data name="Settings_Title" xml:space="preserve">
     <value>Vitrine – Settings</value>
   </data>
+  <data name="Settings_UnsavedText" xml:space="preserve">
+    <value>The settings have changes that are not saved yet. Save them before closing?</value>
+  </data>
   <data name="Shots_DemoUser" xml:space="preserve">
     <value>Lab operator</value>
   </data>

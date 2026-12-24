@@ -262,7 +262,14 @@ public partial class App : Application
         _tray?.Dispose();
         _tray = CreateTray();
         UpdateTrayTooltip();
-        if (_settings is { } s) { s.Close(); _ = OpenSettingsAsync(); }
+        // Dieselbe Person, dieselbe Seite, ungespeicherte Änderungen bleiben. Nicht, während gespeichert oder gefragt wird, und nie
+        // über der Sperre: Dann behält das Fenster seine Sprache
+        if (_settings is { Busy: false } s && _lock.Status != LockStatus.Locked)
+        {
+            var draft = s.TakeDraft();
+            s.CloseNow();
+            ShowSettings(draft.Access, draft.Operator, page: null, draft);
+        }
         if (_about is { } a) { a.Close(); OpenAbout(); }
     }
 
@@ -341,9 +348,12 @@ public partial class App : Application
         }
         if (_lock.Status == LockStatus.Locked) return; // während des Dialogs gesperrt (Zeitplan, Schnittstelle)
         if (_settings is not null) { _settings.Activate(); return; }
+        ShowSettings(access, who, access == SettingsAccess.AuditOnly ? "audit" : page);
+    }
 
-        _settings = new SettingsWindow(_store, _session, _lock, _auth, _audit, _triggers, OpenAbout, ReloadAll, access, who);
-        if (access == SettingsAccess.AuditOnly) page = "audit";
+    private void ShowSettings(SettingsAccess access, AuthOutcome? who, string? page, SettingsDraft? draft = null)
+    {
+        _settings = new SettingsWindow(_store, _session, _lock, _auth, _audit, _triggers, OpenAbout, ReloadAll, access, who, draft);
         _settings.Closed += (_, _) => _settings = null;
         if (page is not null) _settings.ShowPage(page);
         _settings.Show();
@@ -363,6 +373,7 @@ public partial class App : Application
         if (_lock.Status == LockStatus.Locked) return;
         if (_store.Current.Security.ExitRequiresAdmin && !await _lock.RequireAdminAsync(Loc.T("Admin_Exit"), "exit Vitrine"))
             return;
+        if (_settings is { } settings && !await settings.TryCloseAsync()) return; // ungespeicherte Änderungen: abgebrochen
         if (_lock.Status == LockStatus.Locked) return; // nie aus einer Sperre heraus beenden
         _exiting = true;
         ServiceLink.Exit();

@@ -861,6 +861,9 @@ Renombrado a .scr: protector de pantalla</value>
   <data name="Settings_Title" xml:space="preserve">
     <value>Vitrine – Configuración</value>
   </data>
+  <data name="Settings_UnsavedText" xml:space="preserve">
+    <value>La configuración contiene cambios que aún no se han guardado. ¿Desea guardarlos antes de cerrar?</value>
+  </data>
   <data name="Shots_DemoUser" xml:space="preserve">
     <value>Operador de laboratorio</value>
   </data>

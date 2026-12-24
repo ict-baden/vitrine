@@ -34,6 +34,15 @@ public enum SettingsAccess
     AuditOnly,
 }
 
+/// <summary>Antwort auf die Frage nach ungespeicherten Änderungen.</summary>
+internal enum UnsavedChoice { Cancel, Save, Discard }
+
+/// <summary>Stand offener Einstellungen, den ein neues Fenster nach einem Sprachwechsel übernimmt (<see cref="SettingsWindow.TakeDraft"/>).</summary>
+/// <param name="SavedJson">Gespeicherter Stand, gegen den Änderungen zählen.</param>
+/// <param name="UnreadableSchedule">Text im Feld „Zeitplan“, wenn er sich nicht lesen lässt; sonst null (steht in <paramref name="Edit"/>).</param>
+/// <param name="Operator">Wer die Einstellungen geöffnet oder übernommen hat.</param>
+public sealed record SettingsDraft(VitrineConfig Edit, string SavedJson, string? UnreadableSchedule, string Page, SettingsAccess Access, AuthOutcome? Operator);
+
 public partial class SettingsWindow : Window, IThemedWindow
 {
     private static readonly string[] Accents = { "", "#5B8CFF", "#8B5CF6", "#0EA5E9", "#14B8A6", "#22C55E", "#F59E0B", "#EF4444", "#EC4899" };
@@ -53,6 +62,10 @@ public partial class SettingsWindow : Window, IThemedWindow
     private AuthOutcome? _operator;
     private readonly CancellationTokenSource _closed = new();
     private readonly FidoAdministration _fido;
+    // Sprache dieses Fensters. Nach einem Wechsel gilt für neue Texte schon die andere, hier steht der Zeitplan noch in dieser
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+    private bool _closeNow;
+    private bool _asking;
 
     /// <summary>
     /// Pfade für die Anzeige. Der Screenshot-Modus setzt hier die Standardorte statt seiner Temp-Ordner ein, damit auf den
@@ -62,7 +75,7 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     public SettingsWindow(ConfigStore store, SessionInfo session, LockController lockController, AuthRegistry auth,
         AuditLog audit, TriggerService triggers, Action openAbout, Action afterReload,
-        SettingsAccess access = SettingsAccess.Full, AuthOutcome? operatorWho = null)
+        SettingsAccess access = SettingsAccess.Full, AuthOutcome? operatorWho = null, SettingsDraft? draft = null)
     {
         InitializeComponent();
         _access = access;
@@ -117,6 +130,8 @@ public partial class SettingsWindow : Window, IThemedWindow
 
         BuildAccentSwatches();
         LoadFromStore();
+        if (draft is not null) Restore(draft);
+        AskUnsaved = () => UnsavedDialog.Ask(this);
 
         _dirtyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _dirtyTimer.Tick += (_, _) => UpdateFooter();
@@ -124,6 +139,7 @@ public partial class SettingsWindow : Window, IThemedWindow
 
         SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(this);
         Loaded += (_, _) => { MarkManaged(); RefreshLog(); ApplyAccess(); };
+        Closing += OnClosing;
         Closed += (_, _) => _dirtyTimer.Stop();
         _lock.StatusChanged += OnLockStatus;
         Closed += (_, _) => _lock.StatusChanged -= OnLockStatus;
@@ -144,37 +160,130 @@ public partial class SettingsWindow : Window, IThemedWindow
                     _lock.Roles.IsConfigAdmin(who), _lock.Roles.IsAuditor(who), _store.Current.Security.SettingsAdminOnly))
         {
             case SettingsHandoverResult.TakeOver: _operator = who; break;
-            case SettingsHandoverResult.Close: Close(); break;
+            case SettingsHandoverResult.Close: CloseNow(); break;
         }
     }
 
     /// <summary>Seiten für ShowPage und die Screenshots.</summary>
     public static readonly string[] Pages = ["home", "lock", "unlock", "look", "security", "roles", "keys", "entra", "audit", "integration", "info"];
 
-    public void ShowPage(string name)
+    public void ShowPage(string name) => Nav(name).IsChecked = true;
+
+    private RadioButton Nav(string page) => page switch
     {
-        var nav = name switch
+        "lock" => NavLock,
+        "unlock" => NavUnlock,
+        "look" => NavLook,
+        "security" => NavSecurity,
+        "roles" => NavRoles,
+        "keys" => NavKeys,
+        "entra" => NavEntra,
+        "audit" => NavAudit,
+        "integration" => NavIntegration,
+        "info" => NavInfo,
+        _ => NavHome,
+    };
+
+    // ================= Schließen und Sprachwechsel =================
+
+    /// <summary>Was mit ungespeicherten Änderungen geschehen soll (Dialog; in Tests eine Attrappe).</summary>
+    internal Func<UnsavedChoice> AskUnsaved { get; set; }
+
+    /// <summary>Speichern mit Adminrechten läuft, oder die Frage nach ungespeicherten Änderungen steht offen.</summary>
+    internal bool Busy => _saving || _asking;
+
+    private bool HasChanges => Serialize(_edit) != _savedJson || ScheduleBox.Text.Trim() != ScheduleText(_edit.Lock.Schedule).Trim();
+
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        CommitFocusedField();
+        if (!SettingsClosing.MustAsk(HasChanges, _access == SettingsAccess.AuditOnly, _closeNow, _saving)) return;
+        e.Cancel = true;
+        // Nicht im Ereignis selbst: Speichern wartet eventuell auf die UAC-Abfrage
+        Dispatcher.BeginInvoke(() => _ = TryCloseAsync());
+    }
+
+    /// <summary>Ohne Rückfrage schließen, ungespeicherte Änderungen verfallen.</summary>
+    internal void CloseNow()
+    {
+        _closeNow = true;
+        Close();
+    }
+
+    /// <summary>Schließen, bei ungespeicherten Änderungen erst fragen. false = abgebrochen oder nicht gespeichert, das Fenster bleibt.</summary>
+    internal async Task<bool> TryCloseAsync()
+    {
+        if (_closed.IsCancellationRequested) return true;
+        if (_asking) return false;
+        CommitFocusedField();
+        if (SettingsClosing.MustAsk(HasChanges, _access == SettingsAccess.AuditOnly, _closeNow, _saving))
         {
-            "lock" => NavLock,
-            "unlock" => NavUnlock,
-            "look" => NavLook,
-            "security" => NavSecurity,
-            "roles" => NavRoles,
-            "keys" => NavKeys,
-            "entra" => NavEntra,
-            "audit" => NavAudit,
-            "integration" => NavIntegration,
-            "info" => NavInfo,
-            _ => NavHome,
-        };
-        nav.IsChecked = true;
+            _asking = true;
+            try
+            {
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+                switch (AskUnsaved())
+                {
+                    case UnsavedChoice.Save:
+                        if (!await SaveAsync()) return false;
+                        break;
+                    case UnsavedChoice.Discard:
+                        DiscardChanges();
+                        break;
+                    default:
+                        return false;
+                }
+            }
+            finally { _asking = false; }
+        }
+        // Inzwischen kann jemand anderes entsperrt haben, dann ist es schon zu
+        if (!_closed.IsCancellationRequested) CloseNow();
+        return true;
+    }
+
+    /// <summary>Die meisten Textfelder übernehmen ihren Text erst, wenn sie den Fokus verlieren – beim Schließen verlieren sie ihn nicht.</summary>
+    private void CommitFocusedField()
+    {
+        if (FocusManager.GetFocusedElement(this) is TextBox box && box.GetBindingExpression(TextBox.TextProperty) is { IsDirty: true } text) text.UpdateSource();
+    }
+
+    /// <summary>Stand dieses Fensters für ein neues in einer anderen Sprache.</summary>
+    internal SettingsDraft TakeDraft()
+    {
+        CommitFocusedField();
+        var edit = Clone(_edit);
+        string? unreadable = null;
+        if (ScheduleBox.Text.Trim() != ScheduleText(edit.Lock.Schedule).Trim())
+        {
+            // Tage in der bisherigen Sprache („Mo-Fr“); was sich nicht lesen lässt, bleibt als Text stehen
+            var (entries, bad) = ReadSchedule();
+            if (bad.Count == 0) edit.Lock.Schedule = entries;
+            else unreadable = ScheduleBox.Text;
+        }
+        return new(edit, _savedJson, unreadable, Pages.FirstOrDefault(p => Nav(p).IsChecked == true) ?? "home", _access, _operator);
+    }
+
+    private void Restore(SettingsDraft draft)
+    {
+        Show(draft.Edit);
+        _savedJson = draft.SavedJson;
+        if (draft.UnreadableSchedule is { } text) ScheduleBox.Text = text;
+        ShowPage(draft.Page);
     }
 
     // ================= Laden / Speichern =================
 
     private void LoadFromStore()
     {
-        _edit = Clone(_store.Editable);
+        Show(Clone(_store.Editable));
+        _savedJson = Serialize(_edit);
+        RefreshOverview();
+    }
+
+    private void Show(VitrineConfig edit)
+    {
+        _edit = edit;
         DataContext = _edit;
         HotkeyBox.Text = Hotkey.Display(_edit.Lock.Hotkey);
         ScheduleBox.Text = ScheduleText(_edit.Lock.Schedule);
@@ -194,8 +303,6 @@ public partial class SettingsWindow : Window, IThemedWindow
         }
         UpdateBrokerWarning();
         HighlightAccent();
-        _savedJson = Serialize(_edit);
-        RefreshOverview();
     }
 
     /// <summary>
@@ -218,15 +325,18 @@ public partial class SettingsWindow : Window, IThemedWindow
     /// <summary>Person für den Protokolleintrag: wer die Einstellungen geöffnet hat, sonst der Benutzer der Sitzung.</summary>
     private string OperatorName => _operator?.UserName ?? _session.UserName;
 
-    private async void Save_Click(object sender, RoutedEventArgs e)
+    private async void Save_Click(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    /// <returns>false = nicht gespeichert (abgebrochen, ungültig, Fehler); der Grund steht dann in der Fußleiste.</returns>
+    private async Task<bool> SaveAsync()
     {
-        if (_access != SettingsAccess.Full || _saving) return;
-        if (!ApplyUiOnlyFields()) return;
+        if (_access != SettingsAccess.Full || _saving) return false;
+        if (!ApplyUiOnlyFields()) return false;
         // Regeln, nach denen niemand mehr entsperren kann (VIT-0018): nicht ohne Rückfrage
         var effective = _store.WithPolicies(_edit);
         if (LockScreenMethods.Warnings(effective.Unlock, EntraIdProvider.OnLockScreen(effective.Entra)).Find(w => w.Code == ErrorCodes.NobodyMayUnlock) is { } nobody &&
             MessageBox.Show(this, $"{nobody.Message}\n\n{Loc.T("Settings_SaveAnyway")}", AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                MessageBoxResult.No) != MessageBoxResult.Yes) return false;
         // Unterschied zum gespeicherten Stand (Geheimnisse maskiert) und ggf. Begründung – beides kommt ins Protokoll
         var changes = ConfigDiff.Compute(System.Text.Json.Nodes.JsonNode.Parse(_savedJson)!.AsObject(),
             JsonSerializer.SerializeToNode(_edit, ConfigStore.Json)!.AsObject());
@@ -234,7 +344,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         if (_store.Current.Security.ReasonRequiredForConfigChanges || _edit.Security.ReasonRequiredForConfigChanges)
         {
             reason = ReasonDialog.Ask(this, Reasons.EffectiveMinLength(_store.Current.Security.ReasonMinLength), changes);
-            if (reason is null) return;
+            if (reason is null) return false;
         }
         // Wer jetzt speichert; bis zur UAC-Bestätigung kann gesperrt und von jemand anderem entsperrt werden
         var by = _operator;
@@ -242,7 +352,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         {
             _store.Save(_edit);
             AfterSave(changes, reason, by);
-            return;
+            return true;
         }
         // Kein Schreibrecht (Normalfall: Benutzer dürfen %ProgramData%\ICT-Baden\Vitrine nicht beschreiben) – oder Besitzer/Rechte
         // lassen sich ohne Adminrechte nicht setzen (Ordner, die ein Benutzer angelegt hatte): unten mit Adminrechten übernehmen
@@ -253,7 +363,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         catch (Exception ex)
         {
             ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, ex.Message), warn: true);
-            return;
+            return false;
         }
 
         try
@@ -261,8 +371,12 @@ public partial class SettingsWindow : Window, IThemedWindow
             var exit = await ElevatedSave.RunAsync(System.Text.Encoding.UTF8.GetBytes(Serialize(_edit)), ElevatedSave.Apply, SetSaving);
             _store.Load();
             // Der Prozess mit Adminrechten meldet Fehler selbst (Meldungsfenster); hier nicht „Gespeichert“ anzeigen
-            if (exit != 0) ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, $"exit {exit}"), warn: true);
-            else AfterSave(changes, reason, by);
+            if (exit == 0)
+            {
+                AfterSave(changes, reason, by);
+                return true;
+            }
+            ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, $"exit {exit}"), warn: true);
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -272,6 +386,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         {
             ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, ex.Message), warn: true);
         }
+        return false;
     }
 
     private bool _saving;
@@ -302,27 +417,41 @@ public partial class SettingsWindow : Window, IThemedWindow
         _afterReload();
     }
 
-    private void Discard_Click(object sender, RoutedEventArgs e) => LoadFromStore();
+    private void Discard_Click(object sender, RoutedEventArgs e) => DiscardChanges();
+
+    private void DiscardChanges()
+    {
+        LoadFromStore();
+        // Ein angeklicktes Farbfeld gilt sofort in der ganzen App
+        ThemeManager.SetAccent(_store.Current.Appearance.Accent);
+    }
 
     /// <returns>false, wenn eine Zeile des Zeitplans nicht lesbar ist – dann wird nicht gespeichert (vorher fiel sie still weg).</returns>
     private bool ApplyUiOnlyFields()
     {
-        var lines = ScheduleBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var bad = lines.Where(l => Schedule.Parse(l, CultureInfo.CurrentCulture) is null).ToList();
+        var (entries, bad) = ReadSchedule();
         if (bad.Count > 0)
         {
             ShowFooter("\uE7BA", CoreText.Error(ErrorCodes.ConfigEntryInvalid, Loc.T("Lock_Schedule"), string.Join("; ", bad)), warn: true);
             NavLock.IsChecked = true;
             return false;
         }
-        _edit.Lock.Schedule = lines.Select(l => Schedule.Parse(l, CultureInfo.CurrentCulture)!).ToList();
+        _edit.Lock.Schedule = entries;
         return true;
+    }
+
+    /// <summary>Zeitplan im Textfeld: Einträge und die Zeilen, die sich nicht lesen lassen.</summary>
+    private (List<ScheduleEntry> entries, List<string> bad) ReadSchedule()
+    {
+        var lines = ScheduleBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parsed = lines.Select(l => (line: l, entry: Schedule.Parse(l, _culture))).ToList();
+        return (parsed.Select(p => p.entry).OfType<ScheduleEntry>().ToList(), parsed.Where(p => p.entry is null).Select(p => p.line).ToList());
     }
 
     private void UpdateFooter()
     {
         if (!IsLoaded || _saving) return;
-        var dirty = Serialize(_edit) != _savedJson || ScheduleBox.Text.Trim() != ScheduleText(_edit.Lock.Schedule).Trim();
+        var dirty = HasChanges;
         if (dirty) ShowFooter("\uE7C3", Loc.T("Footer_Unsaved"));
         else if (FooterText.Text == Loc.T("Footer_Unsaved")) ShowFooter("\uE73E", Loc.T("Footer_AllSaved"));
         SaveButton.IsEnabled = dirty;
@@ -340,8 +469,8 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private static string Serialize(VitrineConfig c) => JsonSerializer.Serialize(c, ConfigStore.Json);
 
-    private static string ScheduleText(IEnumerable<ScheduleEntry> entries) =>
-        string.Join(Environment.NewLine, entries.Select(e => Schedule.Format(e, CultureInfo.CurrentCulture)));
+    private string ScheduleText(IEnumerable<ScheduleEntry> entries) =>
+        string.Join(Environment.NewLine, entries.Select(e => Schedule.Format(e, _culture)));
 
     /// <summary>Per Richtlinie festgelegte Werte sperren und kennzeichnen.</summary>
     private void MarkManaged()
@@ -1050,6 +1179,43 @@ internal static class PinDialog
         w.Content = stack;
         w.SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(w, mica: false);
         w.Loaded += (_, _) => p1.Focus();
+        w.ShowDialog();
+        return result;
+    }
+}
+
+/// <summary>Schließen mit ungespeicherten Änderungen: speichern, verwerfen oder abbrechen.</summary>
+internal static class UnsavedDialog
+{
+    public static UnsavedChoice Ask(Window owner)
+    {
+        var w = new Window
+        {
+            Owner = owner, Title = Loc.T("Footer_Unsaved"), Width = 460, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
+            FontFamily = (FontFamily)owner.FindResource("UiFont"),
+        };
+        w.SetResourceReference(Window.BackgroundProperty, "ApplicationBackgroundBrush");
+        var result = UnsavedChoice.Cancel;
+        Button Choice(string text, UnsavedChoice choice)
+        {
+            var b = new Button { Content = text, MinWidth = 110, Margin = new Thickness(8, 0, 0, 0) };
+            b.Click += (_, _) => { result = choice; w.Close(); };
+            return b;
+        }
+        var save = Choice(Loc.T("Footer_Save"), UnsavedChoice.Save);
+        save.Style = (Style)owner.FindResource("AccentButton");
+        save.IsDefault = true;
+        var cancel = Choice(Loc.T("Common_Cancel"), UnsavedChoice.Cancel);
+        cancel.IsCancel = true;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
+        buttons.Children.Add(cancel); buttons.Children.Add(Choice(Loc.T("Footer_Discard"), UnsavedChoice.Discard)); buttons.Children.Add(save);
+        var stack = new StackPanel { Margin = new Thickness(24) };
+        stack.Children.Add(new TextBlock { Text = Loc.T("Settings_UnsavedText"), Style = (Style)owner.FindResource("Body"), TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(buttons);
+        w.Content = stack;
+        w.SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(w, mica: false);
+        w.Loaded += (_, _) => save.Focus();
         w.ShowDialog();
         return result;
     }

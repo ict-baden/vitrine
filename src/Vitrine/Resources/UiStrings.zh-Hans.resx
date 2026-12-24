@@ -861,6 +861,9 @@
   <data name="Settings_Title" xml:space="preserve">
     <value>Vitrine – 设置</value>
   </data>
+  <data name="Settings_UnsavedText" xml:space="preserve">
+    <value>设置中有尚未保存的更改。是否在关闭前保存？</value>
+  </data>
   <data name="Shots_DemoUser" xml:space="preserve">
     <value>实验室操作员</value>
   </data>
