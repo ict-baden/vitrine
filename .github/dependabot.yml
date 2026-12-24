@@ -4,11 +4,18 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # Kein Sammel-PR für alles: Scheitert darin ein Paket (Lizenzprüfung von WebView2, neue Hauptversion), wartet das
+    # Sicherheitsupdate mit. WebView2 kommt einzeln, weil Prüfsumme und Hinweise von Hand nachzuziehen sind.
     groups:
-      nuget:
-        patterns: ["*"]
-    # Diese Sprünge wechseln die Lizenz und sind nach richtlinien/02 nicht erlaubt (siehe CLAUDE.md):
+      dotnet:
+        patterns: ["System.*"]
+      werkzeuge: # nicht ausgeliefert
+        patterns: ["Microsoft.NET.Test.Sdk", "xunit*", "cyclonedx"]
     ignore:
+      # Bleibt bei der Reihe der .NET-Laufzeit (net10.0); beim Wechsel des Zielframeworks hier entfernen
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      # Diese Sprünge wechseln die Lizenz und sind nach richtlinien/02 nicht erlaubt (siehe CLAUDE.md):
       # WiX: 5.x ist MS-RL, ab 6.0 gilt die OSMF-EULA (Gebühr für Firmen)
       - dependency-name: "WixToolset.*"
         update-types: ["version-update:semver-major"]
@@ -22,10 +29,14 @@ updates:
         versions: [">= 4.84.2"]
       - dependency-name: "Microsoft.Identity.Client.NativeInterop"
         versions: [">= 0.20.5"]
+  # Auf Commits festgelegt; Dependabot hebt Commit und Versionskommentar an. Ein PR für alle: Jeder löst den vollen Build aus
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
   # Banner der Doku (playwright-core, tools/banner)
   - package-ecosystem: npm
     directory: "/tools/banner"

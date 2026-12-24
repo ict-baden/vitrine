@@ -98,6 +98,21 @@ public sealed class RepositoryTests
         Assert.Contains("Microsoft Reciprocal License", notices);
     }
 
+    [Fact]
+    public void System_Pakete_bleiben_bei_der_Reihe_der_Laufzeit()
+    {
+        // Dependabot fasste alle NuGet-Updates zusammen und schlug System.* 11 für net10.0 vor: Der PR blieb rot und mit ihm
+        // das Sicherheitsupdate liegen. Jetzt eigene Gruppe, Hauptversionen ausgenommen.
+        var framework = XDocument.Load(Path.Combine(RepoPaths.Root, "src/Vitrine.Core/Vitrine.Core.csproj")).Descendants("TargetFramework").Single().Value;
+        var major = Regex.Match(framework, @"^net(\d+)\.").Groups[1].Value;
+        var system = ShippedPackages().Where(p => p.Id.StartsWith("System.", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(system);
+        Assert.All(system, p => Assert.StartsWith(major + ".", p.Version));
+        var dependabot = File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/dependabot.yml")).Replace("\r\n", "\n");
+        Assert.Contains("- dependency-name: \"System.*\"\n        update-types: [\"version-update:semver-major\"]", dependabot);
+        Assert.DoesNotMatch(@"nuget:\s*\n\s*patterns: \[""\*""\]", dependabot);
+    }
+
     /// <summary>Pakete der ausgelieferten Projekte mit ihrer Version ([4.84.1] = genau diese Version).</summary>
     private static IEnumerable<(string Id, string Version)> ShippedPackages() =>
         RepoPaths.Files("src", "*.csproj").SelectMany(f => XDocument.Load(f).Descendants("PackageReference"))

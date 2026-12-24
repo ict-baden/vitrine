@@ -8,7 +8,7 @@
 # lieber kein Release als ein ungeprüftes. Jedes Release enthält eine Stückliste (SBOM, richtlinien/06), Prüfsummen
 # (richtlinien/05) und bei öffentlichen Repos einen Herkunftsnachweis.
 # Wie viel gebaut wird, entscheidet „gate“ (Richtlinie 04, „Wann die CI baut“): Pushs und PRs nur „portable“; „windows“,
-# „msi-test“ und „release“ nachts (nur wenn main neu ist), bei Tags, von Hand, mit [voll] in der Commit-Nachricht und bei
+# „msi-test“ und „release“ nachts (nur wenn main oder die .NET-Laufzeit neu ist), bei Tags, von Hand, mit [voll] in der Commit-Nachricht und bei
 # PRs mit Label voll-bauen oder Änderungen außerhalb von Vitrine.Core (FULL_PATHS). Reine Doku startet nichts.
 # Actions sind auf einen Commit festgelegt (Tag dahinter): Einen Tag kann der Herausgeber verschieben, und die Jobs hier
 # signieren und veröffentlichen. Dependabot hebt Commit und Tag gemeinsam an.
@@ -44,7 +44,7 @@ env:
   SIGN: ${{ vars.SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
 
 jobs:
-  # Entscheidet, wie viel dieser Lauf baut. run=false: nichts zu tun (Nachtlauf ohne neue Commits).
+  # Entscheidet, wie viel dieser Lauf baut. run=false: nichts zu tun (Nachtlauf ohne neue Commits und ohne neue Laufzeit).
   # full=true: Windows, Pakete, Signieren, Releases. Sonst nur der Linux-Teil (bei Apps mit plattformneutralem Kern).
   gate:
     runs-on: ubuntu-latest
@@ -56,6 +56,12 @@ jobs:
       run: ${{ steps.gate.outputs.run }}
       full: ${{ steps.gate.outputs.full }}
     steps:
+      - name: Skript für den Vergleich der Laufzeit
+        if: github.event_name == 'schedule'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+
       - name: Umfang bestimmen
         id: gate
         env:
@@ -91,6 +97,24 @@ jobs:
                 # Scheitert der Vergleich (kein 'latest', Verlauf umgeschrieben), wird voll gebaut
                 changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$built...$GITHUB_SHA" --jq '.files[].filename' 2>/dev/null || echo '?')
                 if [ -n "$built" ] && ! grep -qvE "$DOC_PATHS" <<< "$changed"; then run=false; else full=true; fi # sonst nur Doku
+              fi
+              # MSI und Vitrine.exe bringen die .NET-Laufzeit mit: Nach einem Patchday auch ohne neue Commits voll bauen, sonst
+              # bliebe 'latest' bei der alten. Verglichen wird die Stückliste von 'latest' mit Microsofts Liste der Releases;
+              # ist eine von beiden nicht zu bekommen, bleibt es beim Überspringen.
+              if [ "$run" = false ]; then
+                url=https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
+                outdated='?'
+                if gh release download latest -R "$GITHUB_REPOSITORY" -p "$APP-sbom.cdx.json" -O sbom.json &&
+                   curl -fsSL --retry 3 --max-time 60 -o releases.json "$url"; then
+                  report=$(pwsh -NoProfile -File .github/scripts/runtime-outdated.ps1 -Sbom sbom.json -Releases releases.json) || report='?'
+                  echo "$report"
+                  outdated=$(tail -n 1 <<< "$report")
+                fi
+                case "$outdated" in
+                  true) run=true; full=true ;;
+                  false) ;;
+                  *) echo "::warning::Laufzeit von 'latest' ließ sich nicht vergleichen – kein Neubau" ;;
+                esac
               fi ;;
           esac
           echo "Ereignis: $EVENT  run=$run  full=$full"
@@ -116,6 +140,9 @@ jobs:
           python3 .github/scripts/ps-syntax.py > "$RUNNER_TEMP/ps-blocks.json"
           pwsh -NoProfile -File .github/scripts/ps-syntax.ps1 -Blocks "$RUNNER_TEMP/ps-blocks.json"
 
+      - name: Skripte der CI an Beispieldaten prüfen
+        run: pwsh -NoProfile -File .github/scripts/scripts-test.ps1
+
       - name: Build
         run: dotnet build tests/Vitrine.Tests -c Release -f net10.0
 
@@ -123,6 +150,14 @@ jobs:
         # Vitrine.Core: Konfiguration, Richtlinien, Protokoll, Entsperr-Regeln, Entra-Prüfungen, Strg+Alt+Entf-Sicherung,
         # Schnittstelle, Sprachdateien. Die App selbst testet der Job „windows“.
         run: dotnet test tests/Vitrine.Tests -c Release -f net10.0 --no-build --logger "trx;LogFileName=tests-linux.trx" --results-directory TestResults --blame-hang-timeout 5m
+
+      - name: Bekannte Lücken in Paketen
+        # NuGet warnt nur (NU1903). Hier scheitert der Lauf, wenn ein ausgeliefertes Projekt ein Paket mit einer Lücke der Stufe
+        # High oder Critical benutzt, auch über andere Pakete
+        run: |
+          dotnet restore "$APP.sln"
+          dotnet list "$APP.sln" package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/vulnerable.json"
+          pwsh -NoProfile -File .github/scripts/vulnerable-packages.ps1 -Report "$RUNNER_TEMP/vulnerable.json"
 
       - name: Testergebnisse
         if: always()
@@ -379,6 +414,9 @@ jobs:
           $deps = @(Get-ChildItem "src/$env:APP/obj/Release/*/win-x64/$env:APP.deps.json")
           if ($deps.Count -ne 1) { throw "deps.json des Publish nicht eindeutig gefunden ($($deps.Count))" }
           ./.github/scripts/sbom-shipped.ps1 -Sbom $file -DepsJson $deps[0].FullName
+          # Die Laufzeit kommt aus dem SDK des Runners. Ist sie älter als die System.*-Pakete, enthielten MSI und Exe Lücken, die
+          # die Pakete schon schließen
+          if ((./.github/scripts/runtime-outdated.ps1 -Sbom $file) -ne 'false') { throw 'Die mitgelieferte .NET-Laufzeit ist veraltet: neueres SDK nötig (setup-dotnet).' }
 
       - name: Prüfsummen
         shell: pwsh

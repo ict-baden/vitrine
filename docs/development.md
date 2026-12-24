@@ -86,8 +86,8 @@ The publish output contains `Vitrine.exe`, `msalruntime.dll` (not in the single 
 | Job | Runs on | What |
 |---|---|---|
 | `gate` | `ubuntu-latest` | decides how much the run builds: only `portable`, or the full build (see below) |
-| `portable` | `ubuntu-latest` | builds and tests `tests/Vitrine.Tests` for `net10.0` |
-| `windows` | `windows-latest`, after `portable` | builds the solution, runs all tests, publishes three variants, renders screenshots (artifact), signs (only when `vars.SIGNING_ACCOUNT` is set), packs the ZIP, builds the MSI, creates the SBOM and `SHA256SUMS.txt`, attests provenance (public repo only), hands the packages to the next jobs through the repository's Actions cache and uploads an artifact for trying a pull request |
+| `portable` | `ubuntu-latest` | checks the syntax of all PowerShell scripts and workflow steps, tests the CI scripts with sample data ([`.github/scripts/scripts-test.ps1`](../.github/scripts/scripts-test.ps1)), builds and tests `tests/Vitrine.Tests` for `net10.0`, and fails if a shipped project uses a package with a known vulnerability of severity high or critical ([`.github/scripts/vulnerable-packages.ps1`](../.github/scripts/vulnerable-packages.ps1)) |
+| `windows` | `windows-latest`, after `portable` | builds the solution, runs all tests, publishes three variants, renders screenshots (artifact), signs (only when `vars.SIGNING_ACCOUNT` is set), packs the ZIP, builds the MSI, creates the SBOM (and stops if the embedded .NET runtime is older than the `System.*` packages) and `SHA256SUMS.txt`, attests provenance (public repo only), hands the packages to the next jobs through the repository's Actions cache and uploads an artifact for trying a pull request |
 | `msi-test` | fresh `windows-latest`, after `windows` | installs, updates and uninstalls the MSI ([`.github/scripts/msi-test.ps1`](../.github/scripts/msi-test.ps1)), including the check that Vitrine connects to the service and the update from the last published MSI; then does the same with `deploy\install.ps1` from the ZIP ([`.github/scripts/install-test.ps1`](../.github/scripts/install-test.ps1)) |
 | `release` | `windows-latest`, after `windows` **and** `msi-test` | checks `SHA256SUMS.txt` against the packages and publishes the release; for pull requests it stops after the check |
 
@@ -99,11 +99,19 @@ run only in a full build (ICT Baden guideline 04, "Wann die CI baut"). Changes t
 |---|---|---|---|---|
 | Push to `main` | `portable` only | – | – | – |
 | Push to `main` with `[voll]` in the message of the last commit | full | `0.1.0-ci.<run>` (MSI `0.1.0.<run>`) | fixed names | updates the release **latest** in place ([`.github/scripts/release-latest.ps1`](../.github/scripts/release-latest.ps1)), which also moves the tag `latest` to the built commit |
-| Nightly (02:43 UTC) | full, only if `main` changed more than documentation since the tag `latest` | `0.1.0-ci.<run>` | fixed names | updates **latest** |
+| Nightly (02:43 UTC) | full, only if `main` changed more than documentation since the tag `latest`, or if Microsoft has released a newer .NET 10 runtime than the one in the SBOM of **latest** ([`.github/scripts/runtime-outdated.ps1`](../.github/scripts/runtime-outdated.ps1)) | `0.1.0-ci.<run>` | fixed names | updates **latest** |
 | Manual run on `main` (`gh workflow run build.yml --ref main`) | full | `0.1.0-ci.<run>` | fixed names | updates **latest** |
 | Tag `v0.1.0` | full | `0.1.0` (MSI `0.1.0`) | with version in the name | release "Vitrine v0.1.0", marked *Latest*; **latest** becomes a pre-release |
 | Pull request | `portable` only; full if it changes anything outside `Vitrine.Core` and its tests (`FULL_PATHS` in the workflow: app, service, installer, packages, project files, `.github/`) or has the label `voll-bauen` | `0.1.0-ci.<run>` | – | artifact only (full build) |
 | Manual run on another branch | full | `0.1.0-ci.<run>` | – | artifact only |
+
+**After a .NET patch day** (second Tuesday of the month) the nightly build refreshes **latest** by itself, but a tagged
+release keeps the runtime it was built with. If the update closes vulnerabilities that matter for Vitrine, raise the
+`System.*` packages and tag a new version. All GitHub Actions are pinned to a commit; Dependabot raises commit and
+version comment together. Dependabot groups the `System.*` packages (without major versions, they follow the target
+framework) and the test tools; `Microsoft.Web.WebView2` comes alone, because version, hash and licence text have to be
+updated by hand in `check-broker-licence.ps1`, `THIRD-PARTY-NOTICES.txt` and the documentation (tests check that these
+places match).
 
 The file version of the exe is always `x.y.z.<run>`, also for tags: the MSI replaces files only by version, and an exe
 with `x.y.z.0` would be older than one from an earlier CI build. In addition the MSI sets `REINSTALLMODE=dmus`, so an
