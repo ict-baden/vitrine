@@ -62,7 +62,9 @@ After an installation with MSI or `install.ps1`, only administrators can write t
   `{ "Monitor": 1, "X": 0, "Y": 0, "Width": 30, "Height": 100 }`. Saving writes the object form. A text entry that cannot
   be read makes the file invalid (`VIT-0001`).
 - **At most 1 MB** per file; larger files are not read.
-- **Syntax errors** (or a file that is not a JSON object): the file is skipped, the other layers still apply, and *Overview* shows *Configuration has errors* with `VIT-0001` and the file name.
+- **`null`** means "not set": where a value cannot be empty (sections, lists, numbers, switches, most texts), it is
+  ignored, reported as `VIT-0015`, and the default applies; the same goes for `null` inside a list.
+- **Syntax errors** (or a file that is not a JSON object, or a name that appears twice in the same section): the file is skipped, the other layers still apply, and *Overview* shows *Configuration has errors* with `VIT-0001` and the file name.
 - **Wrong value types or unknown enum names** (e.g. `"IdleMinutes": "ten"` or `"FailureAction": "Lock"`): the whole file is skipped like a syntax error – the other layers and all policies still apply – and *Overview* shows *Configuration has errors* with `VIT-0001`. Check files before distributing them; `Vitrine.exe --apply-config <file>` refuses such a file (VIT-0008).
 
 **Saving in the settings window** writes only the values that do not come from policies – defaults and device file, never the user file – atomically, to `%ProgramData%\ICT-Baden\Vitrine\config.json`. Without write access Vitrine starts itself elevated as `Vitrine.exe --apply-config <temp file> --sha256 <checksum>`; the elevated process writes only if the temporary file still has that checksum (otherwise VIT-0014), checks the JSON and saves it. If the elevated save fails, the settings window shows *Saving failed* (VIT-0006) instead of *Saved* – [Command line](command-line.md#--apply-config-file-internal). Every save is recorded as `ConfigChanged` in the audit log. The device file stores all settings, not only differences – remove what you do not need before using a saved file as a template.

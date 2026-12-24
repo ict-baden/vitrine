@@ -19,6 +19,8 @@ public sealed class PipeProtocolTests
 
     [Theory]
     [InlineData("{ kaputt", "VIT-0201")]
+    [InlineData("""{"cmd":"lock","cmd":"status"}""", "VIT-0201")]
+    [InlineData("""{"cmd":"sign","reason":"Batch 1","reason":"Batch 2"}""", "VIT-0201")]
     [InlineData("[1,2]", "VIT-0202")]
     [InlineData("\"lock\"", "VIT-0202")]
     [InlineData("""{"cmd":5}""", "VIT-0204")]

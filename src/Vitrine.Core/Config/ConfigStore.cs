@@ -199,6 +199,7 @@ public sealed class ConfigStore
         var node = JsonNode.Parse(json, documentOptions: DocumentOptions) as JsonObject
                    ?? throw new InvalidDataException(CoreText.T("Config_NotAnObject"));
         var root = JsonSerializer.SerializeToNode(new VitrineConfig(), Json)!.AsObject();
+        DropNulls(node, Defaults, "", []);
         DeepMerge(root, node);
         return root.Deserialize<VitrineConfig>(Json) ?? throw new InvalidDataException(CoreText.T("Config_NotAnObject"));
     }
@@ -207,7 +208,12 @@ public sealed class ConfigStore
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        // Sonst fällt ein doppelter Schlüssel erst beim Zugriff auf, mit einer ArgumentException mitten im Laden
+        AllowDuplicateProperties = false,
     };
+
+    /// <summary>Standardwerte als JSON; nur zum Vergleichen, nie ändern.</summary>
+    private static readonly JsonObject Defaults = JsonSerializer.SerializeToNode(new VitrineConfig(), Json)!.AsObject();
 
     private VitrineConfig Deserialize(JsonObject root)
     {
@@ -259,15 +265,61 @@ public sealed class ConfigStore
             }
             // Erst auf einer Kopie prüfen: Ein falscher Typ (z. B. "IdleMinutes": "fünf") darf weder die übrigen Schichten
             // noch die Richtlinien verwerfen – dann gilt die ganze Datei nicht, und der Fehler wird gemeldet.
+            var dropped = new List<string>();
+            DropNulls(obj, Defaults, "", dropped);
             var trial = (JsonObject)target.DeepClone();
             DeepMerge(trial, obj);
             trial.Deserialize<VitrineConfig>(Json);
+            foreach (var path in dropped) LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigEntryInvalid, path, "null"));
             DeepMerge(target, obj);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
-                                       or InvalidOperationException or NotSupportedException)
+                                       or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigUnreadable, file, ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// null in einer Datei heißt „nicht gesetzt“: Wo der Standardwert nicht null ist (Abschnitte, Listen, Zahlen, die meisten
+    /// Texte), fällt der Wert weg, und der Standard gilt – sonst fehlte der App später ein ganzer Abschnitt, und sie startete
+    /// nicht. Dasselbe in Listen (<c>"Schedule": [null]</c>). Bei Werten, die leer sein dürfen, bleibt null erlaubt.
+    /// </summary>
+    private static void DropNulls(JsonObject source, JsonObject? defaults, string path, List<string> dropped)
+    {
+        foreach (var (key, value) in source.ToList())
+        {
+            var (name, standard) = defaults?.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)) is { Key: not null } d
+                ? (d.Key, d.Value) : (key, null);
+            var at = path.Length == 0 ? name : $"{path}.{name}";
+            switch (value)
+            {
+                case null when standard is not null:
+                    source.Remove(key);
+                    dropped.Add(at);
+                    break;
+                case JsonObject section:
+                    DropNulls(section, standard as JsonObject, at, dropped);
+                    break;
+                case JsonArray list:
+                    int index = 0;
+                    foreach (var item in list.ToList())
+                    {
+                        var here = $"{at}[{index++}]";
+                        if (item is null)
+                        {
+                            list.Remove(null);
+                            dropped.Add(here);
+                        }
+                        else if (item is JsonObject entry)
+                            foreach (var empty in entry.Where(p => p.Value is null).Select(p => p.Key).ToList())
+                            {
+                                entry.Remove(empty);
+                                dropped.Add($"{here}.{empty}");
+                            }
+                    }
+                    break;
+            }
         }
     }
 

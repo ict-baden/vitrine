@@ -609,6 +609,7 @@ public sealed class SignedAuditLogTests : IDisposable
         Assert.Equal(k.Fingerprint, parsed.Keys.Single().Fingerprint);
         Assert.Equal(7, parsed.Anchors.Single().Seq);
         Assert.Null(AuditKeyFile.Parse("{nonsense"));
+        Assert.Null(AuditKeyFile.Parse("""{ "keys": [], "keys": [] }"""));
         Assert.True(k.Verify(Encoding.UTF8.GetBytes("x"), _keys.Current().Sign(Encoding.UTF8.GetBytes("x"))));
     }
 }

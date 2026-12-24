@@ -221,7 +221,7 @@ Every error response has the form `{"ok":false,"code":"VIT-02nn","error":"<Engli
 
 | Code | `error` | When |
 |---|---|---|
-| VIT-0201 | `Invalid JSON` | the line is not valid JSON |
+| VIT-0201 | `Invalid JSON` | the line is not valid JSON, or a field appears twice |
 | VIT-0202 | `JSON object expected` | valid JSON, but not an object (e.g. an array) |
 | VIT-0203 | `'reason' is missing` | `authenticate`/`sign` without `reason`, or `reason` empty |
 | VIT-0204 | `Unknown command '<cmd>'` | `cmd` missing or unknown |

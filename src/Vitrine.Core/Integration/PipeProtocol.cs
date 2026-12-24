@@ -44,7 +44,8 @@ public static class PipeProtocol
     public static PipeRequest Parse(string line)
     {
         JsonNode? node;
-        try { node = JsonNode.Parse(line); }
+        // Doppelte Felder ablehnen: Welches gilt, wäre unklar, und der Zugriff wirft eine ArgumentException
+        try { node = JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false }); }
         catch (JsonException) { return Invalid(ErrorCodes.PipeInvalidJson, "Invalid JSON"); }
         if (node is not JsonObject req) return Invalid(ErrorCodes.PipeObjectExpected, "JSON object expected");
 

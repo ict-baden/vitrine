@@ -162,7 +162,7 @@ public sealed class AuditBroker
     public async Task<JsonObject> HandleAsync(AuditClient client, string line)
     {
         JsonObject? req;
-        try { req = JsonNode.Parse(line) as JsonObject; }
+        try { req = JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject; }
         catch (JsonException) { req = null; }
         if (req is null) return Error(null, ErrorCodes.PipeInvalidJson, "Invalid JSON");
         var id = req["id"] is JsonValue idv && idv.TryGetValue<long>(out var n) ? n : (long?)null;

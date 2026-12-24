@@ -103,7 +103,7 @@ public static class AuditKeyFile
     {
         try
         {
-            if (JsonNode.Parse(json) is not JsonObject o) return null;
+            if (JsonNode.Parse(json, documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject o) return null;
             var keys = new List<AuditPublicKey>();
             foreach (var k in o["keys"] as JsonArray ?? [])
             {

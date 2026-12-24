@@ -325,6 +325,69 @@ public sealed class ConfigStoreTests : IDisposable
     }
 
     [Fact]
+    public void Doppelter_Schluessel_wird_gemeldet_statt_den_Start_zu_verhindern()
+    {
+        // Vorher warf Load eine ArgumentException, App und Dienst starteten nicht
+        using var _ = new UiCulture("en");
+        Write(_files.Machine, """{ "Lock": { "IdleMinutes": 5, "IdleMinutes": 9 } }""");
+        var store = Load(new FakePolicy("HKLM", ("Unlock", "AllowedDomains", "CONTOSO")));
+        Assert.Contains("IdleMinutes", Assert.Single(store.LoadErrors, e => e.Contains("VIT-0001")));
+        Assert.Equal(["CONTOSO"], store.Current.Unlock.AllowedDomains);
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ConfigStore.Validate(File.ReadAllText(_files.Machine)));
+        // Nur Groß- und Kleinschreibung verschieden: wie bisher gilt der letzte
+        Write(_files.Machine, """{ "Lock": { "IdleMinutes": 5, "idleminutes": 9 } }""");
+        store.Load();
+        Assert.Empty(store.LoadErrors);
+        Assert.Equal(9, store.Current.Lock.IdleMinutes);
+    }
+
+    [Theory]
+    [InlineData("""{ "Lock": null, "Unlock": { "Methods": ["windows"] } }""", "Lock")]
+    [InlineData("""{ "entra": null, "Unlock": { "Methods": ["windows"] } }""", "Entra")]
+    [InlineData("""{ "Lock": { "Schedule": null }, "Unlock": { "Methods": ["windows"] } }""", "Lock.Schedule")]
+    [InlineData("""{ "Lock": { "Schedule": [null, { "Time": null, "Days": null }] }, "Unlock": { "Methods": ["windows"] } }""", "Lock.Schedule[0]", "Lock.Schedule[1].Time", "Lock.Schedule[1].Days")]
+    [InlineData("""{ "Unlock": { "AllowedGroups": [null, "LAB\\QA"], "Methods": ["windows"] } }""", "Unlock.AllowedGroups[0]")]
+    [InlineData("""{ "Lock": { "Hotkey": null, "IdleMinutes": null }, "Unlock": { "Methods": ["windows"] } }""", "Lock.Hotkey", "Lock.IdleMinutes")]
+    public void Null_gilt_als_nicht_gesetzt_und_wird_gemeldet(string json, params string[] paths)
+    {
+        using var _ = new UiCulture("en");
+        Write(_files.Machine, json);
+        var store = Load();
+        Assert.Equal(paths.Select(p => $"{p}: “null” cannot be read and is ignored. (VIT-0015)"), store.LoadErrors);
+        // Die übrigen Werte gelten, nichts ist null
+        Assert.Equal(["windows"], store.Current.Unlock.Methods);
+        Assert.Equal("Ctrl+Alt+L", store.Current.Lock.Hotkey);
+        Assert.All(store.Current.Lock.Schedule, e => Assert.NotNull(Schedule.Format(e)));
+        Assert.DoesNotContain(null, store.Current.Unlock.AllowedGroups);
+        Assert.NotNull(store.Current.Entra.TenantId);
+        Assert.Equal(["windows"], ConfigStore.Validate(json).Unlock.Methods);
+    }
+
+    [Fact]
+    public void Null_loescht_weiter_einen_Wert_der_leer_sein_darf()
+    {
+        Write(_files.Machine, """{ "Security": { "AllowUserConfig": true }, "Appearance": { "Message": "Messung läuft" } }""");
+        Write(_files.User, """{ "Appearance": { "Message": null } }""");
+        var store = Load();
+        Assert.Null(store.Current.Appearance.Message);
+        Assert.Empty(store.LoadErrors);
+    }
+
+    [Fact]
+    public void Laden_wirft_bei_keiner_Datei()
+    {
+        foreach (var json in new[] { "", "null", "[]", "5", "{", "\"x\"", """{ "": null }""", """{ "Lock": [] }""", """{ "Lock": { "Schedule": {} } }""",
+                     """{ "Lock": { "Schedule": [5] } }""", """{ "Appearance": { "Masks": [null, {}] } }""", """{ "Unknown": { "a": null, "a": 1 } }""",
+                     """{ "Unlock": { "Methods": [["windows"]] } }""", """{ "Security": { "AllowUserConfig": null } }""" })
+        {
+            Write(_files.Machine, json);
+            var store = Load();
+            Assert.NotNull(store.Current.Lock.Schedule);
+            Assert.DoesNotContain(null, store.Current.Appearance.Masks);
+        }
+    }
+
+    [Fact]
     public void Falscher_Typ_verwirft_nur_diese_Datei_nicht_Richtlinien_und_andere_Schichten()
     {
         using var _ = new UiCulture("en");

@@ -136,6 +136,7 @@ public sealed class AuditBrokerTests : IDisposable
     {
         Assert.False((bool)(await Send(new JsonObject { ["op"] = "write", ["event"] = "999" }))["ok"]!);
         Assert.False((bool)(await _broker.HandleAsync(Operator, "{nope"))["ok"]!);
+        Assert.Equal("VIT-0201", (string)(await _broker.HandleAsync(Operator, """{"op":"write","id":1,"id":2,"event":"Locked"}"""))["code"]!);
         Assert.False((bool)(await Send(new JsonObject { ["op"] = "delete" }))["ok"]!);
     }
 
