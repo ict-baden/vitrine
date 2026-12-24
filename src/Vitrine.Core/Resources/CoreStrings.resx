@@ -13,6 +13,9 @@
   <data name="Config_TooLarge" xml:space="preserve">
     <value>The file is larger than {0} KB.</value>
   </data>
+  <data name="Config_LastValidKept" xml:space="preserve">
+    <value>The last valid version of the file stays in use.</value>
+  </data>
   <data name="ErrorFormat" xml:space="preserve">
     <value>{0} ({1})</value>
     <comment>Message with error code. {0} = text, {1} = code such as VIT-0101</comment>

@@ -13,6 +13,9 @@
   <data name="Config_TooLarge" xml:space="preserve">
     <value>Die Datei ist größer als {0} KB.</value>
   </data>
+  <data name="Config_LastValidKept" xml:space="preserve">
+    <value>Der letzte gültige Stand der Datei gilt weiter.</value>
+  </data>
   <data name="ErrorFormat" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>

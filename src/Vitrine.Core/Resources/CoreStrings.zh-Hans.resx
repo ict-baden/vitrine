@@ -14,6 +14,9 @@
   <data name="Config_TooLarge" xml:space="preserve">
     <value>该文件大于 {0} KB。</value>
   </data>
+  <data name="Config_LastValidKept" xml:space="preserve">
+    <value>继续使用该文件的上一个有效版本。</value>
+  </data>
   <data name="ErrorFormat" xml:space="preserve">
     <value>{0}（{1}）</value>
   </data>

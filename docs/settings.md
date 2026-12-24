@@ -64,6 +64,11 @@ After an installation with MSI or `install.ps1`, only administrators can write t
 - **At most 1 MB** per file; larger files are not read.
 - **`null`** means "not set": where a value cannot be empty (sections, lists, numbers, switches, most texts), it is
   ignored, reported as `VIT-0015`, and the default applies; the same goes for `null` inside a list.
+- **While Vitrine or the service is running**, a device file that cannot be read (held open by another program – retried
+  for half a second –, half written, or with one of the errors below) does not change the rules in force: the **last valid
+  version** stays in use, and *Overview* shows `VIT-0001` with that note. The service reads the file every minute. The
+  defaults apply only if there is no valid version yet (after a start), if the file was deleted, or if it is no longer
+  protected (VIT-0012).
 - **Syntax errors** (or a file that is not a JSON object, or a name that appears twice in the same section): the file is skipped, the other layers still apply, and *Overview* shows *Configuration has errors* with `VIT-0001` and the file name.
 - **Wrong value types or unknown enum names** (e.g. `"IdleMinutes": "ten"` or `"FailureAction": "Lock"`): the whole file is skipped like a syntax error – the other layers and all policies still apply – and *Overview* shows *Configuration has errors* with `VIT-0001`. Check files before distributing them; `Vitrine.exe --apply-config <file>` refuses such a file (VIT-0008).
 

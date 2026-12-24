@@ -132,10 +132,7 @@ public sealed class ConfigStore
 
         var root = JsonSerializer.SerializeToNode(new VitrineConfig(), Json)!.AsObject();
 
-        // Gerät: neuer Ort, sonst alter Ort (Übergang) – beide nur, wenn normale Benutzer sie nicht ändern können
-        UsesLegacyMachineFile = !File.Exists(_files.Machine) && File.Exists(_files.LegacyMachine);
-        var machine = UsesLegacyMachineFile ? _files.LegacyMachine : _files.Machine;
-        MergeFile(root, machine, () => ReadMachine(machine));
+        MergeMachineFile(root);
 
         // Das speichern die Einstellungen: nur Standard + Gerät, nie die Benutzerschicht
         Editable = Deserialize(root);
@@ -146,7 +143,7 @@ public sealed class ConfigStore
         if (ReadBool(probe, "Security", "AllowUserConfig"))
         {
             var user = File.Exists(_files.User) || !File.Exists(_files.LegacyUser) ? _files.User : _files.LegacyUser;
-            MergeFile(root, user, () => ReadPlain(user), UserSections);
+            MergeUserFile(root, user);
         }
 
         foreach (var source in _policies) ApplyPolicy(root, source, mark: true);
@@ -227,17 +224,70 @@ public sealed class ConfigStore
         }
     }
 
-    /// <summary>Gerätedatei: nur, wenn sie geschützt ist (sonst VIT-0012).</summary>
-    private string? ReadMachine(string file)
+    /// <summary>
+    /// Zuletzt gültiger Inhalt der Gerätedatei. Der Dienst liest sie jede Minute, die App nach dem Speichern: Hält ein anderes
+    /// Programm sie gerade offen (Virenscanner, Sicherung, Editor) oder ist sie halb geschrieben, gälten sonst bis zum
+    /// nächsten Laden die Standardregeln – andere Personen dürften entsperren, die Leerlaufsperre wäre aus.
+    /// </summary>
+    private JsonObject? _lastMachineLayer;
+
+    /// <summary>So oft wird die Gerätedatei bei einem Lesefehler erneut versucht.</summary>
+    private const int ReadRetries = 5;
+
+    /// <summary>Pause dazwischen (kürzer nur in Tests).</summary>
+    internal TimeSpan ReadRetryDelay { get; init; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// Gerätedatei: neuer Ort, sonst alter Ort (Übergang) – beide nur, wenn normale Benutzer sie nicht ändern können (sonst
+    /// VIT-0012, ohne Rückgriff auf den letzten Stand). Nicht lesbar: der letzte gültige Stand, falls es einen gibt, und
+    /// VIT-0001. Gibt es die Datei nicht mehr, gelten die Standardwerte.
+    /// </summary>
+    private void MergeMachineFile(JsonObject target)
     {
-        if (_guard is null) return ReadPlain(file);
-        try { return _guard.ReadProtected(file, MaxFileBytes); }
-        catch (UnauthorizedAccessException)
+        for (int attempt = 0; ; attempt++)
         {
-            LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigNotProtected, file));
-            return null;
+            UsesLegacyMachineFile = !File.Exists(_files.Machine) && File.Exists(_files.LegacyMachine);
+            var file = UsesLegacyMachineFile ? _files.LegacyMachine : _files.Machine;
+            bool retry = attempt < ReadRetries;
+            try
+            {
+                var text = _guard is null ? ReadPlain(file) : _guard.ReadProtected(file, MaxFileBytes);
+                if (text is not null)
+                {
+                    _lastMachineLayer = MergeText(target, text);
+                    return;
+                }
+                // Gerade gab es sie noch: Manche Editoren ersetzen eine Datei in zwei Schritten
+                if (_lastMachineLayer is null || !retry)
+                {
+                    _lastMachineLayer = null;
+                    return;
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                _lastMachineLayer = null;
+                LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigNotProtected, file));
+                return;
+            }
+            catch (IOException) when (retry) { }
+            catch (Exception ex) when (IsUnreadable(ex))
+            {
+                var problem = ex.Message;
+                if (_lastMachineLayer is { } last)
+                {
+                    DeepMerge(target, last);
+                    problem += " " + CoreText.T("Config_LastValidKept");
+                }
+                LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigUnreadable, file, problem));
+                return;
+            }
+            Thread.Sleep(ReadRetryDelay);
         }
     }
+
+    private static bool IsUnreadable(Exception ex) => ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or InvalidOperationException or NotSupportedException or ArgumentException;
 
     private static string? ReadPlain(string file)
     {
@@ -248,36 +298,40 @@ public sealed class ConfigStore
         return reader.ReadToEnd();
     }
 
-    private void MergeFile(JsonObject target, string file, Func<string?> read, IReadOnlySet<string>? onlySections = null)
+    private void MergeUserFile(JsonObject target, string file)
     {
         try
         {
-            var text = read();
-            if (text is null) return;
-            var node = JsonNode.Parse(text, documentOptions: DocumentOptions);
-            if (node is not JsonObject obj) throw new InvalidDataException(CoreText.T("Config_NotAnObject"));
-            if (onlySections is not null)
-            {
-                foreach (var key in obj.Select(p => p.Key).Where(k => !onlySections.Contains(k)).ToList()) obj.Remove(key);
-                foreach (var (section, value) in obj.ToList())
-                    if (value is JsonObject so)
-                        foreach (var key in so.Select(p => p.Key).Where(k => UserExcluded.Contains($"{section}.{k}")).ToList()) so.Remove(key);
-            }
-            // Erst auf einer Kopie prüfen: Ein falscher Typ (z. B. "IdleMinutes": "fünf") darf weder die übrigen Schichten
-            // noch die Richtlinien verwerfen – dann gilt die ganze Datei nicht, und der Fehler wird gemeldet.
-            var dropped = new List<string>();
-            DropNulls(obj, Defaults, "", dropped);
-            var trial = (JsonObject)target.DeepClone();
-            DeepMerge(trial, obj);
-            trial.Deserialize<VitrineConfig>(Json);
-            foreach (var path in dropped) LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigEntryInvalid, path, "null"));
-            DeepMerge(target, obj);
+            if (ReadPlain(file) is { } text) MergeText(target, text, UserSections);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
-                                       or InvalidOperationException or NotSupportedException or ArgumentException)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
             LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigUnreadable, file, ex.Message));
         }
+    }
+
+    /// <summary>Führt den Inhalt einer Datei ein und gibt ihn zurück. Wirft, wenn er nicht gilt; <paramref name="target"/> bleibt dann unverändert.</summary>
+    private JsonObject MergeText(JsonObject target, string text, IReadOnlySet<string>? onlySections = null)
+    {
+        var node = JsonNode.Parse(text, documentOptions: DocumentOptions);
+        if (node is not JsonObject obj) throw new InvalidDataException(CoreText.T("Config_NotAnObject"));
+        if (onlySections is not null)
+        {
+            foreach (var key in obj.Select(p => p.Key).Where(k => !onlySections.Contains(k)).ToList()) obj.Remove(key);
+            foreach (var (section, value) in obj.ToList())
+                if (value is JsonObject so)
+                    foreach (var key in so.Select(p => p.Key).Where(k => UserExcluded.Contains($"{section}.{k}")).ToList()) so.Remove(key);
+        }
+        // Erst auf einer Kopie prüfen: Ein falscher Typ (z. B. "IdleMinutes": "fünf") darf weder die übrigen Schichten
+        // noch die Richtlinien verwerfen – dann gilt die ganze Datei nicht, und der Fehler wird gemeldet.
+        var dropped = new List<string>();
+        DropNulls(obj, Defaults, "", dropped);
+        var trial = (JsonObject)target.DeepClone();
+        DeepMerge(trial, obj);
+        trial.Deserialize<VitrineConfig>(Json);
+        foreach (var path in dropped) LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigEntryInvalid, path, "null"));
+        DeepMerge(target, obj);
+        return obj;
     }
 
     /// <summary>

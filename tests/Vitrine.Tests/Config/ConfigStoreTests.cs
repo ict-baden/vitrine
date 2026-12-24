@@ -324,6 +324,116 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.True(store.Current.Security.SettingsAdminOnly);
     }
 
+    /// <summary>Gerätekonfiguration mit strengeren Regeln als der Standard, einmal gut gelesen.</summary>
+    private ConfigStore LoadedOnce()
+    {
+        Write(_files.Machine, """{ "Unlock": { "Allowed": "Users", "AllowedUsers": ["LAB\\lead"] }, "Lock": { "IdleMinutes": 7 }, "Audit": { "Directory": "D:\\Audit" } }""");
+        var store = new ConfigStore(_files, [new FakePolicy("HKLM", ("Unlock", "AllowedDomains", "LAB"))]) { ReadRetryDelay = TimeSpan.FromMilliseconds(20) };
+        store.Load();
+        AssertRules(store);
+        Assert.Empty(store.LoadErrors);
+        return store;
+    }
+
+    private static void AssertRules(ConfigStore store)
+    {
+        // Editable auch: Sonst verwürfe das nächste Speichern alles
+        foreach (var c in new[] { store.Current, store.Editable })
+        {
+            Assert.Equal(UnlockAllowed.Users, c.Unlock.Allowed);
+            Assert.Equal(["LAB\\lead"], c.Unlock.AllowedUsers);
+            Assert.Equal(7, c.Lock.IdleMinutes);
+            Assert.Equal("D:\\Audit", c.Audit.Directory);
+        }
+        Assert.Equal(["LAB"], store.Current.Unlock.AllowedDomains);
+    }
+
+    [Fact]
+    public void Gesperrte_Geraetedatei_setzt_laufende_Regeln_nicht_zurueck()
+    {
+        // Virenscanner, Sicherung oder Editor hält sie offen; der Dienst liest sie jede Minute neu
+        using var _ = new UiCulture("en");
+        var store = LoadedOnce();
+        using (new FileStream(_files.Machine, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            store.Load();
+            AssertRules(store);
+            Assert.Matches(@"last valid version of the file stays in use\. \(VIT-0001\)$", Assert.Single(store.LoadErrors));
+        }
+        store.Load();
+        AssertRules(store);
+        Assert.Empty(store.LoadErrors);
+    }
+
+    [Theory]
+    [InlineData("{ \"Unlock\": { \"Allowed\": \"Us")]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("""{ "Lock": { "IdleMinutes": "fünf" } }""")]
+    public void Kaputte_Geraetedatei_setzt_laufende_Regeln_nicht_zurueck(string json)
+    {
+        using var _ = new UiCulture("en");
+        var store = LoadedOnce();
+        Write(_files.Machine, json);
+        store.Load();
+        AssertRules(store);
+        Assert.Contains("VIT-0001", Assert.Single(store.LoadErrors));
+        // Repariert: die neuen Werte
+        Write(_files.Machine, """{ "Lock": { "IdleMinutes": 9 } }""");
+        store.Load();
+        Assert.Equal(9, store.Current.Lock.IdleMinutes);
+        Assert.Empty(store.LoadErrors);
+        // Der neue Stand ist jetzt der letzte gültige, nicht der erste
+        Write(_files.Machine, "{");
+        store.Load();
+        Assert.Equal(9, store.Current.Lock.IdleMinutes);
+        Assert.Null(store.Current.Audit.Directory);
+    }
+
+    [Fact]
+    public async Task Kurz_gesperrte_Datei_wird_ohne_Meldung_gelesen()
+    {
+        Write(_files.Machine, """{ "Lock": { "IdleMinutes": 7 } }""");
+        var store = new ConfigStore(_files, []) { ReadRetryDelay = TimeSpan.FromSeconds(2) };
+        var hold = new FileStream(_files.Machine, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var load = Task.Run(store.Load);
+        await Task.Delay(300);
+        await hold.DisposeAsync();
+        await load;
+        Assert.Equal(7, store.Current.Lock.IdleMinutes);
+        Assert.Empty(store.LoadErrors);
+    }
+
+    [Fact]
+    public void Geloeschte_Geraetedatei_heisst_Standardwerte()
+    {
+        var store = LoadedOnce();
+        File.Delete(_files.Machine);
+        store.Load();
+        Assert.Equal(0, store.Current.Lock.IdleMinutes);
+        Assert.Null(store.Current.Audit.Directory);
+        Assert.Equal(["LAB"], store.Current.Unlock.AllowedDomains);
+        Assert.Empty(store.LoadErrors);
+        // Auch danach kein alter Stand mehr
+        Write(_files.Machine, "{");
+        store.Load();
+        Assert.Equal(0, store.Current.Lock.IdleMinutes);
+    }
+
+    [Fact]
+    public void Nicht_mehr_geschuetzte_Geraetedatei_gilt_nicht_auch_nicht_ihr_letzter_Stand()
+    {
+        using var _ = new UiCulture("en");
+        Write(_files.Machine, """{ "Lock": { "IdleMinutes": 7 } }""");
+        var guard = new FakeGuard { Protected = { _files.Machine } };
+        var store = LoadGuarded(guard);
+        Assert.Equal(7, store.Current.Lock.IdleMinutes);
+        guard.Protected.Clear();
+        store.Load();
+        Assert.Equal(0, store.Current.Lock.IdleMinutes);
+        Assert.Contains("VIT-0012", Assert.Single(store.LoadErrors));
+    }
+
     [Fact]
     public void Doppelter_Schluessel_wird_gemeldet_statt_den_Start_zu_verhindern()
     {
