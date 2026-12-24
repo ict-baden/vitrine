@@ -88,7 +88,7 @@ The publish output contains `Vitrine.exe`, `msalruntime.dll` (not in the single 
 | `gate` | `ubuntu-latest` | decides how much the run builds: only `portable`, or the full build (see below) |
 | `portable` | `ubuntu-latest` | builds and tests `tests/Vitrine.Tests` for `net10.0` |
 | `windows` | `windows-latest`, after `portable` | builds the solution, runs all tests, publishes three variants, renders screenshots (artifact), signs (only when `vars.SIGNING_ACCOUNT` is set), packs the ZIP, builds the MSI, creates the SBOM and `SHA256SUMS.txt`, attests provenance (public repo only), hands the packages to the next jobs through the repository's Actions cache and uploads an artifact for trying a pull request |
-| `msi-test` | fresh `windows-latest`, after `windows` | installs, updates and uninstalls the MSI ([`.github/scripts/msi-test.ps1`](../.github/scripts/msi-test.ps1)), including the check that Vitrine connects to the service and the update from the last published MSI |
+| `msi-test` | fresh `windows-latest`, after `windows` | installs, updates and uninstalls the MSI ([`.github/scripts/msi-test.ps1`](../.github/scripts/msi-test.ps1)), including the check that Vitrine connects to the service and the update from the last published MSI; then does the same with `deploy\install.ps1` from the ZIP ([`.github/scripts/install-test.ps1`](../.github/scripts/install-test.ps1)) |
 | `release` | `windows-latest`, after `windows` **and** `msi-test` | checks `SHA256SUMS.txt` against the packages and publishes the release; for pull requests it stops after the check |
 
 Windows minutes are expensive, so pushes and pull requests build only `portable`; `windows`, `msi-test` and `release`

@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Prüft die Syntax aller PowerShell-Skripte unter .github/ und aller PowerShell-Schritte der Workflows.
+    Prüft die Syntax aller PowerShell-Skripte (CI, Installation, Beispiele) und aller PowerShell-Schritte der Workflows.
 .DESCRIPTION
     Eingabe: JSON aus ps-syntax.py (Name und Code je Schritt). ${{ … }}-Ausdrücke werden vor dem Parsen ersetzt.
     Exitcode = Anzahl der Fehler.
 #>
-param([Parameter(Mandatory)][string]$Blocks, [string]$Root = '.github')
+param([Parameter(Mandatory)][string]$Blocks, [string[]]$Root = @('.github', 'deploy', 'samples'))
 $fail = 0
 $items = @(Get-Content $Blocks -Raw | ConvertFrom-Json)
 foreach ($b in $items) {

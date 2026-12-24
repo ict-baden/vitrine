@@ -425,13 +425,14 @@ jobs:
     # Installiert die MSI still auf einem frischen Windows-Runner, aktualisiert sie (mit Dienst, mit SERVICE=0 und von der
     # zuletzt veröffentlichten MSI), prüft, dass sich Vitrine beim Dienst meldet, startet die installierte Exe und
     # deinstalliert alles wieder, mit Prüfung auf Reste (.github/scripts/msi-test.ps1). Sperrt nie.
+    # Danach dasselbe mit deploy\install.ps1 aus dem ZIP (.github/scripts/install-test.ps1).
     # Eigener Job: Der Test ändert den Rechner (Dienst, Programme, Registry); zwei frühere Läufe im Bau-Job blieben ohne
     # Ausgabe stehen. Die Releases warten auf ihn (Job „release“).
     name: MSI-Installationstest (Windows)
     needs: [gate, windows]
     if: needs.gate.outputs.full == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read # auch: zuletzt veröffentlichte MSI laden
       statuses: write # Zwischenstand als Commit-Status, auch falls der Runner unterwegs ausfällt
@@ -471,6 +472,19 @@ jobs:
           $previous = @(Get-ChildItem prev -Filter '*.msi' -ErrorAction SilentlyContinue)
           $extra = if ($previous.Count -gt 0) { @{ PreviousMsi = $previous[0].FullName } } else { @{} }
           ./.github/scripts/msi-test.ps1 -Msi $first -SecondMsi $second -LogDir out/msi-logs -ExpectedFileVersion '${{ needs.windows.outputs.file }}' -HigherFileVersionMsi $higher @extra
+
+      # Das ZIP bringt keine .NET-Laufzeit mit; das SDK enthält auch die Desktop Runtime (unter %ProgramFiles%\dotnet, dort
+      # findet sie der Dienst)
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Aus dem ZIP mit install.ps1 installieren, aktualisieren, deinstallieren
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $zip = @(Get-ChildItem dist -Filter '*-win-x64-framework.zip')[0].FullName
+          ./.github/scripts/install-test.ps1 -Zip $zip -ExpectedFileVersion '${{ needs.windows.outputs.file }}'
 
       - name: MSI-Protokolle als Artefakt
         if: failure() || cancelled()

@@ -34,21 +34,42 @@ $target  = Join-Path $env:ProgramFiles 'Vitrine'
 $data    = Join-Path $env:ProgramData 'ICT-Baden\Vitrine'
 $logs    = Join-Path $data 'Logs'
 $runKey  = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
-$source  = 'ICT-Baden Vitrine'
 $service = 'ICT-Baden.Vitrine'
+# Not $source: PowerShell ignores case, that would overwrite the parameter $Source
+$eventSource = 'ICT-Baden Vitrine'
 
 function Remove-VitrineService {
     if (Get-Service $service -ErrorAction SilentlyContinue) {
         Stop-Service $service -Force -ErrorAction SilentlyContinue
         sc.exe delete $service | Out-Null
+        # Windows removes the service only when its last handle is closed; until then New-Service would fail
+        for ($i = 0; $i -lt 50 -and (Get-Service $service -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
     }
+}
+
+# A process that has just ended or a virus scanner can still hold a file for a moment: try again for up to 10 seconds
+function Invoke-Retry([scriptblock]$action) {
+    for ($try = 1; ; $try++) {
+        try { & $action; return }
+        catch { if ($try -ge 10) { throw } }
+        Start-Sleep -Seconds 1
+    }
+}
+
+# Ends all Vitrine processes and waits for them: their files stay locked until they are gone
+function Stop-Vitrine {
+    $running = @(Get-Process Vitrine -ErrorAction SilentlyContinue)
+    if ($running.Count -eq 0) { return }
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    $running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
 }
 
 if ($Uninstall) {
     Remove-VitrineService
-    Get-Process Vitrine -ErrorAction SilentlyContinue | Stop-Process -Force
+    Stop-Vitrine
     Remove-ItemProperty -Path $runKey -Name 'Vitrine' -ErrorAction SilentlyContinue
-    Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+    try { if (Test-Path $target) { Invoke-Retry { Remove-Item $target -Recurse -Force } } }
+    catch { Write-Warning "$target could not be removed completely: $($_.Exception.Message)" }
     Write-Host "Vitrine removed. Configuration and audit logs in $data remain."
     return
 }
@@ -69,10 +90,10 @@ if ($Config) {
 
 # 1) Program files
 Remove-VitrineService
-Get-Process Vitrine -ErrorAction SilentlyContinue | Stop-Process -Force
+Stop-Vitrine
 New-Item -ItemType Directory -Force -Path $target, (Join-Path $target 'Plugins') | Out-Null
 # Only the program files: the ZIP also contains deploy\ and README.md, which do not belong in Program Files
-Get-ChildItem -LiteralPath $Source | Where-Object Name -notin 'deploy', 'README.md' | Copy-Item -Destination $target -Recurse -Force
+Invoke-Retry { Get-ChildItem -LiteralPath $Source | Where-Object Name -notin 'deploy', 'README.md' | Copy-Item -Destination $target -Recurse -Force }
 
 # 2) Data folder with permissions
 New-Item -ItemType Directory -Force -Path $data, $logs | Out-Null
@@ -123,8 +144,8 @@ if ($Config) { Copy-Item $Config (Join-Path $data 'config.json') -Force }
 
 # 3) Event source
 # .NET instead of New-EventLog: that cmdlet exists only in Windows PowerShell 5.1, not in PowerShell 7
-if (-not [Diagnostics.EventLog]::SourceExists($source)) {
-    [Diagnostics.EventLog]::CreateEventSource($source, 'Application')
+if (-not [Diagnostics.EventLog]::SourceExists($eventSource)) {
+    [Diagnostics.EventLog]::CreateEventSource($eventSource, 'Application')
 }
 
 # 4) Service (starts and supervises Vitrine in every session), otherwise autostart for all users

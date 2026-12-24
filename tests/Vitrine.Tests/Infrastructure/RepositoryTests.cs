@@ -159,6 +159,30 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Skripte_ueberschreiben_keinen_Parameter_in_anderer_Schreibweise()
+    {
+        // PowerShell unterscheidet bei Variablen keine Groß- und Kleinschreibung: In deploy/install.ps1 überschrieb
+        // „$source = 'ICT-Baden Vitrine'“ den Parameter $Source, jede Installation brach mit „Vitrine.exe not found“ ab
+        var hits = new List<string>();
+        var scripts = new[] { "deploy", ".github/scripts", "samples" }.SelectMany(dir => RepoPaths.Files(dir, "*.ps1")).ToList();
+        Assert.Contains(scripts, f => Path.GetFileName(f) == "install.ps1");
+        foreach (var file in scripts)
+        {
+            var code = Regex.Replace(File.ReadAllText(file), @"<#.*?#>|#[^\r\n]*", "", RegexOptions.Singleline);
+            var start = Regex.Match(code, @"^param\s*\(", RegexOptions.Multiline);
+            if (!start.Success) continue;
+            int end = start.Index + start.Length, depth = 1;
+            for (; depth > 0; end++) depth += code[end] switch { '(' => 1, ')' => -1, _ => 0 };
+            var parameters = Regex.Matches(code[start.Index..end], @"\]\s*\$(?<n>\w+)").Select(m => m.Groups["n"].Value).ToList();
+            Assert.NotEmpty(parameters);
+            foreach (Match m in Regex.Matches(code[end..], @"(?:\$(?:script:)?(?<n>\w+)\s*[-+*/]?=)|(?:foreach\s*\(\s*\$(?<n>\w+)\s+in\b)"))
+                if (parameters.Find(p => p.Equals(m.Groups["n"].Value, StringComparison.OrdinalIgnoreCase)) is { } name && name != m.Groups["n"].Value)
+                    hits.Add($"{Path.GetRelativePath(RepoPaths.Root, file)}: ${m.Groups["n"].Value} überschreibt den Parameter ${name}");
+        }
+        Assert.True(hits.Count == 0, string.Join("\n", hits));
+    }
+
+    [Fact]
     public void Actions_sind_auf_einen_Commit_festgelegt()
     {
         // Einen Tag (@v7) kann der Herausgeber oder ein Angreifer verschieben; der Bau-Job signiert, der Release-Job veröffentlicht
