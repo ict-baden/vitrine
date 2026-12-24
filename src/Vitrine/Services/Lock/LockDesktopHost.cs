@@ -34,21 +34,25 @@ public sealed class LockDesktopHost : IDisposable
 
     public bool Running => _dispatcher is { HasShutdownStarted: false };
 
-    /// <summary>Thread starten und an den Desktop hängen (einmal; danach wiederverwendet).</summary>
+    /// <summary>Für Tests: Dispatcher dieses Threads.</summary>
+    internal Dispatcher? Dispatcher => _dispatcher;
+
+    /// <summary>Thread starten und an den Desktop hängen (einmal; danach wiederverwendet), in der Sprache des Aufrufers.</summary>
     public bool Start(nint desktop)
     {
-        if (Running) return true;
-        if (desktop == 0) return false;
         var uiCulture = CultureInfo.CurrentUICulture;
         var culture = CultureInfo.CurrentCulture;
+        void UseLanguage() => (CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture) = (uiCulture, culture);
+        // Die Sprache kann seit der letzten Sperre gewechselt haben; der Dialog bliebe sonst bis zum Neustart in der alten
+        if (Running) return Invoke(UseLanguage);
+        if (desktop == 0) return false;
         using var ready = new ManualResetEventSlim();
         Dispatcher? started = null;
         _thread = new Thread(() =>
         {
             // Vor jedem Fenster, auch vor dem versteckten Fenster des Dispatchers
             if (!Native.SetThreadDesktop(desktop)) { ready.Set(); return; }
-            Thread.CurrentThread.CurrentUICulture = uiCulture;
-            Thread.CurrentThread.CurrentCulture = culture;
+            UseLanguage();
             var d = Dispatcher.CurrentDispatcher;
             d.UnhandledException += (_, e) =>
             {
