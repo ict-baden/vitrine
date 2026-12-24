@@ -659,6 +659,117 @@
   <data name="Report_FidoSyncNever" xml:space="preserve">
     <value>从未</value>
   </data>
+  <data name="AuditReport_Title" xml:space="preserve">
+    <value>Vitrine 审计日志报告 – {0}</value>
+  </data>
+  <data name="AuditReport_Intro" xml:space="preserve">
+    <value>本报告列出 Vitrine 审计日志中的条目以供审核。报告仅为副本，以日志文件为准。详细信息与日志中的内容一致。</value>
+  </data>
+  <data name="AuditReport_Period" xml:space="preserve">
+    <value>时间段</value>
+  </data>
+  <data name="AuditReport_PeriodValue" xml:space="preserve">
+    <value>{0} – {1}，时区 {2}</value>
+  </data>
+  <data name="AuditReport_BadPeriod" xml:space="preserve">
+    <value>开始日期 {0} 晚于结束日期 {1}。</value>
+  </data>
+  <data name="AuditReport_Events" xml:space="preserve">
+    <value>事件</value>
+  </data>
+  <data name="AuditReport_Events_All" xml:space="preserve">
+    <value>所有事件</value>
+  </data>
+  <data name="AuditReport_Events_Access" xml:space="preserve">
+    <value>锁定和解锁</value>
+  </data>
+  <data name="AuditReport_Events_Signatures" xml:space="preserve">
+    <value>电子签名</value>
+  </data>
+  <data name="AuditReport_Events_Changes" xml:space="preserve">
+    <value>更改（设置、安全密钥、日志密钥）</value>
+  </data>
+  <data name="AuditReport_Events_Problems" xml:space="preserve">
+    <value>错误、故障和保护措施</value>
+  </data>
+  <data name="AuditReport_Folder" xml:space="preserve">
+    <value>日志文件夹</value>
+  </data>
+  <data name="AuditReport_Chain" xml:space="preserve">
+    <value>完整性检查</value>
+  </data>
+  <data name="AuditReport_ChainScope" xml:space="preserve">
+    <value>检查涵盖文件夹中的所有日志文件，而不仅是此时间段。</value>
+  </data>
+  <data name="AuditReport_Fingerprint" xml:space="preserve">
+    <value>密钥指纹 (SHA-256)</value>
+  </data>
+  <data name="AuditReport_Unreadable" xml:space="preserve">
+    <value>此时间段内无法读取的行（未包含在报告中）：{0}（{1}）</value>
+  </data>
+  <data name="AuditReport_Summary" xml:space="preserve">
+    <value>摘要</value>
+  </data>
+  <data name="AuditReport_ColCount" xml:space="preserve">
+    <value>数量</value>
+  </data>
+  <data name="AuditReport_Total" xml:space="preserve">
+    <value>总计</value>
+  </data>
+  <data name="AuditReport_Entries" xml:space="preserve">
+    <value>条目</value>
+  </data>
+  <data name="AuditReport_NoEntries" xml:space="preserve">
+    <value>此时间段内没有匹配的条目。</value>
+  </data>
+  <data name="AuditReport_TooMany" xml:space="preserve">
+    <value>共 {0} 条，超出本页容量。全部条目见文件 {1}。</value>
+  </data>
+  <data name="AuditReport_ColSeq" xml:space="preserve">
+    <value>序号</value>
+  </data>
+  <data name="AuditReport_ColTimeLocal" xml:space="preserve">
+    <value>本地时间</value>
+  </data>
+  <data name="AuditReport_ColTimeUtc" xml:space="preserve">
+    <value>UTC</value>
+  </data>
+  <data name="AuditReport_ColClientTime" xml:space="preserve">
+    <value>会话中 Vitrine 报告的时间 (UTC)</value>
+  </data>
+  <data name="AuditReport_ColEvent" xml:space="preserve">
+    <value>事件</value>
+  </data>
+  <data name="AuditReport_ColEventId" xml:space="preserve">
+    <value>标识</value>
+  </data>
+  <data name="AuditReport_ColActor" xml:space="preserve">
+    <value>人员</value>
+  </data>
+  <data name="AuditReport_ColMethod" xml:space="preserve">
+    <value>方式</value>
+  </data>
+  <data name="AuditReport_ColDetail" xml:space="preserve">
+    <value>详细信息</value>
+  </data>
+  <data name="AuditReport_ColReason" xml:space="preserve">
+    <value>原因</value>
+  </data>
+  <data name="AuditReport_ColAssurance" xml:space="preserve">
+    <value>保证级别</value>
+  </data>
+  <data name="AuditReport_ColSession" xml:space="preserve">
+    <value>会话</value>
+  </data>
+  <data name="AuditReport_ColSessionUser" xml:space="preserve">
+    <value>会话用户</value>
+  </data>
+  <data name="AuditReport_ColData" xml:space="preserve">
+    <value>数据</value>
+  </data>
+  <data name="AuditReport_ApprovalText" xml:space="preserve">
+    <value>以下人员签字确认本报告中的条目已经审核。</value>
+  </data>
   <data name="Error_VIT0427" xml:space="preserve">
     <value>只有安全密钥注册人员、配置管理员和审核员才能查看安全密钥列表。</value>
   </data>

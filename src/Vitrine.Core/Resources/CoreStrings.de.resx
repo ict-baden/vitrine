@@ -658,6 +658,117 @@
   <data name="Report_FidoSyncNever" xml:space="preserve">
     <value>nie</value>
   </data>
+  <data name="AuditReport_Title" xml:space="preserve">
+    <value>Vitrine-Protokollbericht – {0}</value>
+  </data>
+  <data name="AuditReport_Intro" xml:space="preserve">
+    <value>Dieser Bericht zeigt Einträge aus dem Protokoll von Vitrine zur Durchsicht. Er ist eine Kopie, maßgeblich bleiben die Protokolldateien. Details stehen hier so wie im Protokoll.</value>
+  </data>
+  <data name="AuditReport_Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="AuditReport_PeriodValue" xml:space="preserve">
+    <value>{0} – {1}, Zeitzone {2}</value>
+  </data>
+  <data name="AuditReport_BadPeriod" xml:space="preserve">
+    <value>Der Anfang {0} liegt nach dem Ende {1}.</value>
+  </data>
+  <data name="AuditReport_Events" xml:space="preserve">
+    <value>Ereignisse</value>
+  </data>
+  <data name="AuditReport_Events_All" xml:space="preserve">
+    <value>Alle Ereignisse</value>
+  </data>
+  <data name="AuditReport_Events_Access" xml:space="preserve">
+    <value>Sperren und Entsperren</value>
+  </data>
+  <data name="AuditReport_Events_Signatures" xml:space="preserve">
+    <value>Elektronische Signaturen</value>
+  </data>
+  <data name="AuditReport_Events_Changes" xml:space="preserve">
+    <value>Änderungen (Einstellungen, Sicherheitsschlüssel, Protokollschlüssel)</value>
+  </data>
+  <data name="AuditReport_Events_Problems" xml:space="preserve">
+    <value>Fehler, Ausfälle und Schutzmaßnahmen</value>
+  </data>
+  <data name="AuditReport_Folder" xml:space="preserve">
+    <value>Protokollordner</value>
+  </data>
+  <data name="AuditReport_Chain" xml:space="preserve">
+    <value>Prüfung der Kette</value>
+  </data>
+  <data name="AuditReport_ChainScope" xml:space="preserve">
+    <value>Geprüft sind alle Protokolldateien des Ordners, nicht nur dieser Zeitraum.</value>
+  </data>
+  <data name="AuditReport_Fingerprint" xml:space="preserve">
+    <value>Fingerabdruck des Schlüssels (SHA-256)</value>
+  </data>
+  <data name="AuditReport_Unreadable" xml:space="preserve">
+    <value>Unlesbare Zeilen in diesem Zeitraum, sie fehlen im Bericht: {0} ({1})</value>
+  </data>
+  <data name="AuditReport_Summary" xml:space="preserve">
+    <value>Übersicht</value>
+  </data>
+  <data name="AuditReport_ColCount" xml:space="preserve">
+    <value>Anzahl</value>
+  </data>
+  <data name="AuditReport_Total" xml:space="preserve">
+    <value>Gesamt</value>
+  </data>
+  <data name="AuditReport_Entries" xml:space="preserve">
+    <value>Einträge</value>
+  </data>
+  <data name="AuditReport_NoEntries" xml:space="preserve">
+    <value>Keine passenden Einträge in diesem Zeitraum.</value>
+  </data>
+  <data name="AuditReport_TooMany" xml:space="preserve">
+    <value>{0} Einträge sind zu viele für diese Seite. Alle stehen in der Datei {1}.</value>
+  </data>
+  <data name="AuditReport_ColSeq" xml:space="preserve">
+    <value>Nr.</value>
+  </data>
+  <data name="AuditReport_ColTimeLocal" xml:space="preserve">
+    <value>Ortszeit</value>
+  </data>
+  <data name="AuditReport_ColTimeUtc" xml:space="preserve">
+    <value>UTC</value>
+  </data>
+  <data name="AuditReport_ColClientTime" xml:space="preserve">
+    <value>Zeit laut Vitrine in der Sitzung (UTC)</value>
+  </data>
+  <data name="AuditReport_ColEvent" xml:space="preserve">
+    <value>Ereignis</value>
+  </data>
+  <data name="AuditReport_ColEventId" xml:space="preserve">
+    <value>Kennung</value>
+  </data>
+  <data name="AuditReport_ColActor" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="AuditReport_ColMethod" xml:space="preserve">
+    <value>Verfahren</value>
+  </data>
+  <data name="AuditReport_ColDetail" xml:space="preserve">
+    <value>Detail</value>
+  </data>
+  <data name="AuditReport_ColReason" xml:space="preserve">
+    <value>Begründung</value>
+  </data>
+  <data name="AuditReport_ColAssurance" xml:space="preserve">
+    <value>Stufe</value>
+  </data>
+  <data name="AuditReport_ColSession" xml:space="preserve">
+    <value>Sitzung</value>
+  </data>
+  <data name="AuditReport_ColSessionUser" xml:space="preserve">
+    <value>Sitzungsbenutzer</value>
+  </data>
+  <data name="AuditReport_ColData" xml:space="preserve">
+    <value>Daten</value>
+  </data>
+  <data name="AuditReport_ApprovalText" xml:space="preserve">
+    <value>Mit ihrer Unterschrift bestätigen die unten genannten Personen, dass die Einträge in diesem Bericht durchgesehen wurden.</value>
+  </data>
   <data name="Error_VIT0427" xml:space="preserve">
     <value>Die Liste der Sicherheitsschlüssel sehen nur Registrierende, Einstellungs-Administratoren und Prüfer.</value>
   </data>

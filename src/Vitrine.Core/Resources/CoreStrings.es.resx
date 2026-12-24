@@ -659,6 +659,117 @@
   <data name="Report_FidoSyncNever" xml:space="preserve">
     <value>nunca</value>
   </data>
+  <data name="AuditReport_Title" xml:space="preserve">
+    <value>Informe del registro de auditoría de Vitrine – {0}</value>
+  </data>
+  <data name="AuditReport_Intro" xml:space="preserve">
+    <value>Este informe muestra entradas del registro de auditoría de Vitrine para su revisión. Es una copia: los archivos de registro siguen siendo la fuente determinante. Los detalles aparecen tal como están en el registro.</value>
+  </data>
+  <data name="AuditReport_Period" xml:space="preserve">
+    <value>Período</value>
+  </data>
+  <data name="AuditReport_PeriodValue" xml:space="preserve">
+    <value>{0} – {1}, zona horaria {2}</value>
+  </data>
+  <data name="AuditReport_BadPeriod" xml:space="preserve">
+    <value>La fecha inicial {0} es posterior a la fecha final {1}.</value>
+  </data>
+  <data name="AuditReport_Events" xml:space="preserve">
+    <value>Eventos</value>
+  </data>
+  <data name="AuditReport_Events_All" xml:space="preserve">
+    <value>Todos los eventos</value>
+  </data>
+  <data name="AuditReport_Events_Access" xml:space="preserve">
+    <value>Bloqueo y desbloqueo</value>
+  </data>
+  <data name="AuditReport_Events_Signatures" xml:space="preserve">
+    <value>Firmas electrónicas</value>
+  </data>
+  <data name="AuditReport_Events_Changes" xml:space="preserve">
+    <value>Cambios (configuración, llaves de seguridad, clave del registro)</value>
+  </data>
+  <data name="AuditReport_Events_Problems" xml:space="preserve">
+    <value>Errores, fallos y medidas de protección</value>
+  </data>
+  <data name="AuditReport_Folder" xml:space="preserve">
+    <value>Carpeta del registro</value>
+  </data>
+  <data name="AuditReport_Chain" xml:space="preserve">
+    <value>Comprobación de integridad</value>
+  </data>
+  <data name="AuditReport_ChainScope" xml:space="preserve">
+    <value>La comprobación abarca todos los archivos de registro de la carpeta, no solo este período.</value>
+  </data>
+  <data name="AuditReport_Fingerprint" xml:space="preserve">
+    <value>Huella digital de la clave (SHA-256)</value>
+  </data>
+  <data name="AuditReport_Unreadable" xml:space="preserve">
+    <value>Líneas ilegibles en este período, no incluidas en el informe: {0} ({1})</value>
+  </data>
+  <data name="AuditReport_Summary" xml:space="preserve">
+    <value>Resumen</value>
+  </data>
+  <data name="AuditReport_ColCount" xml:space="preserve">
+    <value>Cantidad</value>
+  </data>
+  <data name="AuditReport_Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="AuditReport_Entries" xml:space="preserve">
+    <value>Entradas</value>
+  </data>
+  <data name="AuditReport_NoEntries" xml:space="preserve">
+    <value>No hay entradas coincidentes en este período.</value>
+  </data>
+  <data name="AuditReport_TooMany" xml:space="preserve">
+    <value>{0} entradas son demasiadas para esta página. Todas están en el archivo {1}.</value>
+  </data>
+  <data name="AuditReport_ColSeq" xml:space="preserve">
+    <value>N.º</value>
+  </data>
+  <data name="AuditReport_ColTimeLocal" xml:space="preserve">
+    <value>Hora local</value>
+  </data>
+  <data name="AuditReport_ColTimeUtc" xml:space="preserve">
+    <value>UTC</value>
+  </data>
+  <data name="AuditReport_ColClientTime" xml:space="preserve">
+    <value>Hora indicada por Vitrine en la sesión (UTC)</value>
+  </data>
+  <data name="AuditReport_ColEvent" xml:space="preserve">
+    <value>Evento</value>
+  </data>
+  <data name="AuditReport_ColEventId" xml:space="preserve">
+    <value>Identificador</value>
+  </data>
+  <data name="AuditReport_ColActor" xml:space="preserve">
+    <value>Persona</value>
+  </data>
+  <data name="AuditReport_ColMethod" xml:space="preserve">
+    <value>Método</value>
+  </data>
+  <data name="AuditReport_ColDetail" xml:space="preserve">
+    <value>Detalle</value>
+  </data>
+  <data name="AuditReport_ColReason" xml:space="preserve">
+    <value>Motivo</value>
+  </data>
+  <data name="AuditReport_ColAssurance" xml:space="preserve">
+    <value>Nivel de garantía</value>
+  </data>
+  <data name="AuditReport_ColSession" xml:space="preserve">
+    <value>Sesión</value>
+  </data>
+  <data name="AuditReport_ColSessionUser" xml:space="preserve">
+    <value>Usuario de la sesión</value>
+  </data>
+  <data name="AuditReport_ColData" xml:space="preserve">
+    <value>Datos</value>
+  </data>
+  <data name="AuditReport_ApprovalText" xml:space="preserve">
+    <value>Con su firma, las personas indicadas confirman que las entradas de este informe se han revisado.</value>
+  </data>
   <data name="Error_VIT0427" xml:space="preserve">
     <value>Solo los registradores de llaves de seguridad, los administradores de configuración y los auditores pueden ver la lista de llaves de seguridad.</value>
   </data>
