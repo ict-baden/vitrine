@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Vitrine.Core.Governance;
 
 namespace Vitrine.Core.Integration;
 
@@ -12,13 +13,17 @@ public enum SwitchValue
     Optional,
     /// <summary>Pflicht, eine Prozessnummer.</summary>
     Number,
+    /// <summary>Pflicht, ein Tag als JJJJ-MM-TT.</summary>
+    Date,
+    /// <summary>Pflicht, eine Auswahl des Protokollberichts (<see cref="Governance.AuditReportEvents"/>).</summary>
+    AuditEvents,
 }
 
 /// <param name="Name">Mit den beiden Strichen, klein geschrieben.</param>
 /// <param name="Value">Wert nach dem Schalter.</param>
 /// <param name="Internal">Ruft Vitrine nur selbst auf (steht nicht in der Kurzhilfe).</param>
-/// <param name="Needs">Ergänzt nur diesen Schalter und ist ohne ihn ein Fehler.</param>
-public sealed record CommandLineSwitch(string Name, SwitchValue Value = SwitchValue.None, bool Internal = false, string? Needs = null);
+/// <param name="Needs">Ergänzt nur diese Schalter und ist ohne einen davon ein Fehler.</param>
+public sealed record CommandLineSwitch(string Name, SwitchValue Value = SwitchValue.None, bool Internal = false, params string[] Needs);
 
 /// <summary>
 /// Befehlszeile von Vitrine.exe (docs/command-line.md). Unbekannte Schalter und fehlende Werte sind ein Fehler: Vorher fielen
@@ -36,13 +41,18 @@ public sealed partial class CommandLine
         new("--lock"),
         new("--settings"),
         new("--verify-log", SwitchValue.Required),
-        new("--keys", SwitchValue.Required, Needs: "--verify-log"),
+        new("--keys", SwitchValue.Required, Needs: ["--verify-log", "--audit-report"]),
         new("--quiet"),
         new("--export-audit-key", SwitchValue.Optional),
         new("--rotate-audit-key"),
         new("--register-eventlog"),
         // Fehlt die Datei, meldet der Bericht das selbst (VIT-0435, Exitcode 1) – das gab es schon vor dieser Prüfung
         new("--authorization-report", SwitchValue.Optional),
+        new("--audit-report", SwitchValue.Required),
+        new("--from", SwitchValue.Date, Needs: "--audit-report"),
+        new("--to", SwitchValue.Date, Needs: "--audit-report"),
+        new("--events", SwitchValue.AuditEvents, Needs: "--audit-report"),
+        new("--log", SwitchValue.Required, Needs: "--audit-report"),
         new("--screenshots", SwitchValue.Required),
         new("--theme", SwitchValue.Required, Needs: "--screenshots"),
         new("--mica", Internal: true, Needs: "--screenshots"),
@@ -76,6 +86,27 @@ public sealed partial class CommandLine
     /// <summary>Wert nach dem Schalter; null = Schalter oder Wert fehlt. Mehrfach genannt gilt der erste.</summary>
     public string? Value(string name) => _values.GetValueOrDefault(name);
 
+    /// <summary>Tag nach einem Schalter (<see cref="SwitchValue.Date"/>); null = Schalter oder Wert fehlt.</summary>
+    public DateOnly? Date(string name) => Value(name) is { } text && TryDate(text, out var day) ? day : null;
+
+    /// <summary>Auswahl der Ereignisse für <c>--audit-report</c>; ohne <c>--events</c> alle.</summary>
+    public AuditReportEvents Events => Value("--events") is { } text && TryEvents(text, out var events) ? events : AuditReportEvents.All;
+
+    private static bool TryDate(string text, out DateOnly day) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+
+    // Nur die Namen: Enum.TryParse nähme auch Zahlen und Listen
+    private static bool TryEvents(string text, out AuditReportEvents events) =>
+        Enum.TryParse(text, ignoreCase: true, out events) && Enum.GetNames<AuditReportEvents>().Contains(text, StringComparer.OrdinalIgnoreCase);
+
+    private static bool Valid(SwitchValue kind, string value) => kind switch
+    {
+        SwitchValue.Number => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
+        SwitchValue.Date => TryDate(value, out _),
+        SwitchValue.AuditEvents => TryEvents(value, out _),
+        _ => true,
+    };
+
     public static CommandLine Parse(IReadOnlyList<string> rawArgs)
     {
         var args = rawArgs.Select(a => a.Trim()).ToArray();
@@ -101,13 +132,16 @@ public sealed partial class CommandLine
             {
                 // Ein Wert, der mit „--“ beginnt, ist der nächste Schalter
                 if (i + 1 < args.Length && args[i + 1].Length > 0 && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) value = args[++i];
-                if (known.Value != SwitchValue.Optional && value is null) result._errors.Add(known.Name);
-                else if (known.Value == SwitchValue.Number && !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) result._errors.Add($"{known.Name} {value}");
+                if (value is null)
+                {
+                    if (known.Value != SwitchValue.Optional) result._errors.Add(known.Name);
+                }
+                else if (!Valid(known.Value, value)) result._errors.Add($"{known.Name} {value}");
             }
             result._values.TryAdd(known.Name, value);
         }
         foreach (var s in Switches)
-            if (s.Needs is { } needs && result.Has(s.Name) && !result.Has(needs)) result._errors.Add(s.Name);
+            if (s.Needs.Length > 0 && result.Has(s.Name) && !s.Needs.Any(result.Has)) result._errors.Add(s.Name);
         return result;
     }
 

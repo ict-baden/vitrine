@@ -85,6 +85,7 @@ public partial class App : Application
             AuthorizationReport(cli.Value("--authorization-report"), cli.Has("--quiet"));
             return;
         }
+        if (cli.Value("--audit-report") is { } auditReport) { AuditReport(auditReport, cli); return; }
         if (cli.Value("--screenshots") is { } shots) { _ = Screenshots.RunAsync(this, shots); return; }
 
         // ---------- Bildschirmschoner: /s starten, /c konfigurieren, /p Vorschau ----------
@@ -576,19 +577,9 @@ public partial class App : Application
     /// </summary>
     private void AuthorizationReport(string? file, bool quiet)
     {
-        void Fail(string message)
-        {
-            if (!quiet) MessageBox.Show(message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown(1);
-        }
-        if (string.IsNullOrWhiteSpace(file)) { Fail(Loc.Error(ErrorCodes.ReportFailed, "--authorization-report <file>")); return; }
+        if (string.IsNullOrWhiteSpace(file)) { ReportRefused(Loc.Error(ErrorCodes.ReportFailed, "--authorization-report <file>"), quiet); return; }
         var session = new SessionInfo();
-        var roles = new RoleCheck(() => _store.Current, WindowsAccounts.ToSid);
-        if (_store.Current.Security.SettingsAdminOnly && !roles.IsAuditor(session.AsOutcome()))
-        {
-            Fail(CoreText.Error(ErrorCodes.RoleRequired, $"{RoleCheck.Name(VitrineRole.ConfigAdmin)}, {RoleCheck.Name(VitrineRole.Auditor)}"));
-            return;
-        }
+        if (!MayReport(session, quiet)) return;
         try
         {
             var written = AuthorizationReports.Write(file, _store, session.UserName);
@@ -597,8 +588,52 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Fail(Loc.Error(ErrorCodes.ReportFailed, ex.Message));
+            ReportRefused(Loc.Error(ErrorCodes.ReportFailed, ex.Message), quiet);
         }
+    }
+
+    /// <summary>
+    /// --audit-report &lt;datei&gt; [--from] [--to] [--events] [--log &lt;ordner&gt;] [--keys &lt;datei&gt;] [--quiet]: Protokollbericht,
+    /// ohne Zeitraum für den Vormonat. Berechtigung wie beim Berechtigungsbericht. Exitcode 0 geschrieben und Kette vollständig, 2
+    /// geschrieben, aber die Kette stimmt nicht oder Zeilen sind unlesbar, 1 Fehler oder keine Berechtigung.
+    /// </summary>
+    private void AuditReport(string file, CommandLine cli)
+    {
+        bool quiet = cli.Has("--quiet");
+        var session = new SessionInfo();
+        if (!MayReport(session, quiet)) return;
+        try
+        {
+            var log = new AuditLog(_store.Current.Audit, session.UserName);
+            var folder = cli.Value("--log") ?? Path.GetDirectoryName(log.CurrentFile()) ?? log.LogDirectory;
+            var period = ReportPeriod.Of(cli.Date("--from"), cli.Date("--to"), DateOnly.FromDateTime(DateTime.Now));
+            var (report, files) = AuditReports.Write(file, folder, period, cli.Events, session.UserName, cli.Value("--keys"));
+            bool ok = report.Chain.Ok && report.Unreadable.Count == 0;
+            if (!quiet) MessageBox.Show(AuditReports.Message(report, files, "\n"), AppInfo.Name, MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            Shutdown(ok ? 0 : 2);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            ReportRefused(Loc.Error(ErrorCodes.AuditReportFailed, ex.Message), quiet);
+        }
+    }
+
+    private void ReportRefused(string message, bool quiet)
+    {
+        if (!quiet) MessageBox.Show(message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(1);
+    }
+
+    /// <summary>
+    /// Mit Security.SettingsAdminOnly bekommen Berichte nur Einstellungs-Administratoren und Prüfer (VIT-0431). Es zählt das Konto, unter
+    /// dem der Aufruf läuft. false = abgelehnt und schon beendet.
+    /// </summary>
+    private bool MayReport(SessionInfo session, bool quiet)
+    {
+        var roles = new RoleCheck(() => _store.Current, WindowsAccounts.ToSid);
+        if (!_store.Current.Security.SettingsAdminOnly || roles.IsAuditor(session.AsOutcome())) return true;
+        ReportRefused(CoreText.Error(ErrorCodes.RoleRequired, $"{RoleCheck.Name(VitrineRole.ConfigAdmin)}, {RoleCheck.Name(VitrineRole.Auditor)}"), quiet);
+        return false;
     }
 
     /// <summary>--rotate-audit-key (als Administrator): Der Dienst legt einen neuen Schlüssel an und trägt den Wechsel ein.</summary>

@@ -17,6 +17,8 @@ Vitrine.exe --export-audit-key [<file>]       public key and anchors of the audi
 Vitrine.exe --rotate-audit-key                new key of the audit log (as administrator, service must run)
 Vitrine.exe --register-eventlog               register the event source (administrator)
 Vitrine.exe --authorization-report <file> [--quiet]   authorization report as HTML (+ CSV) or CSV
+Vitrine.exe --audit-report <file> [--from <date>] [--to <date>] [--events <which>] [--log <folder>] [--keys <file>] [--quiet]
+                                              audit log report as HTML (+ CSV) or CSV
 Vitrine.exe --screenshots <folder> [--theme dark]   draw the documentation screenshots
 Vitrine.exe --help                            short reference
 Vitrine.scr /s | /c | /p                      screen saver mode (Vitrine.exe renamed to .scr)
@@ -30,7 +32,7 @@ Vitrine.exe --autostart                       started by an autostart entry (Run
 ```
 
 - Switches are not case-sensitive.
-- **An unknown or incomplete call is an error** (since 1.0.1): Vitrine shows VIT-0019 with the short reference, does not start and ends with exit code **3**; with `--quiet` without a message. That covers misspelled switches, a missing value (`--verify-log` alone), a switch without the one it belongs to (`--keys` without `--verify-log`), and leftover arguments, for example from a path with spaces without quotation marks. Before, Vitrine ignored them and started normally – a misspelled `--verify-logs … --quiet` ended with exit code 0, like an intact log.
+- **An unknown or incomplete call is an error** (since 1.0.1): Vitrine shows VIT-0019 with the short reference, does not start and ends with exit code **3**; with `--quiet` without a message. That covers misspelled switches, a missing value (`--verify-log` alone), a switch without the one it belongs to (`--keys` without `--verify-log` or `--audit-report`), a date or choice Vitrine cannot read, and leftover arguments, for example from a path with spaces without quotation marks. Before, Vitrine ignored them and started normally – a misspelled `--verify-logs … --quiet` ended with exit code 0, like an intact log.
 - **A lock request still locks:** with `--lock` or `/s`, wrong further arguments do not stop the lock. They are written to the audit log (VIT-0019); if Vitrine is already running, the second start ends with exit code 3 instead.
 - `--help` and Settings › About › *Command line* show the short reference. There is no `--version`: version and build are in the **About Vitrine** window ([Usage](usage.md#about-window-and-language)).
 - Messages and dialogs appear in the language of the user interface; the audit log stays English.
@@ -47,7 +49,7 @@ Only **one instance runs per Windows session** (mutex `Local\ICT-Baden.Vitrine.S
 
 `lock` and `settings` are always accepted by the running instance, also when *Local interface (named pipe)* (`Integration.PipeEnabled`) is off. Opening the settings asks for an administrator when *Settings for administrators only* is on and the user is not one. While locked, the settings do not open.
 
-`--verify-log`, `--export-audit-key`, `--rotate-audit-key`, `--register-eventlog`, `--authorization-report`, `--apply-config`, `--watchdog`, `--screenshots` and `--help` run on their own, also next to a running instance, and end when they are done.
+`--verify-log`, `--export-audit-key`, `--rotate-audit-key`, `--register-eventlog`, `--authorization-report`, `--audit-report`, `--apply-config`, `--watchdog`, `--screenshots` and `--help` run on their own, also next to a running instance, and end when they are done.
 
 ## Switches
 
@@ -95,6 +97,28 @@ command) is named in the report.
 With `Security.SettingsAdminOnly` on (default), only a configuration administrator or auditor may run it (checked with
 the groups of the running account, no dialog; VIT-0431 otherwise). Shows a message unless `--quiet` is given. Needs no
 administrator rights, and resolving domain groups needs access to a domain controller.
+
+### `--audit-report <file>`
+
+Full form: `--audit-report <file> [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--events all|access|signatures|changes|problems] [--log <folder>] [--keys <file>] [--quiet]` (since 1.0.1).
+
+Writes the entries of a period of the audit log as a [report for review](audit-log.md#report-for-review), in the language
+of the user interface (`VITRINE_LANGUAGE` works). If `<file>` ends in `.csv`, only CSV is written; otherwise HTML into
+`<file>` and CSV next to it with the same name and `.csv`. Existing files are overwritten.
+
+| Switch | Meaning | Default |
+|---|---|---|
+| `--from`, `--to` | first and last day, both included, local time | the previous month; only `--from`: until today; only `--to`: from the first day of that month |
+| `--events` | which entries ([table](audit-log.md#report-for-review)) | `all` |
+| `--log` | folder with the log files, also a network copy | the folder Vitrine writes to |
+| `--keys` | key file for the integrity check, as with `--verify-log` | the keys of this computer or the key file in the folder |
+| `--quiet` | no message box, only the exit code | – |
+
+The report always contains the result of verifying the whole folder. Exit code **0**: written, and the log is intact;
+**2**: written, but the log was changed or the period has lines that cannot be read; **1**: not written (VIT-0436, for
+example no log in the folder, or the first day after the last one). With `Security.SettingsAdminOnly` on (default), only a
+configuration administrator or auditor may run it, checked with the groups of the running account (VIT-0431, exit code
+**1**). Needs no administrator rights.
 
 ### `--screenshots <folder> [--theme light|dark]`
 
@@ -145,6 +169,7 @@ Exit code **3** always means an unknown or incomplete call (VIT-0019, since 1.0.
 | `--rotate-audit-key` | new key | not administrator, service not reachable or failed | – |
 | `--register-eventlog` | registered or already present | failed (e.g. no administrator rights) | – |
 | `--authorization-report <file>` | written | no file given, not written (VIT-0435) or no role (VIT-0431) | – |
+| `--audit-report <file>` | written, log intact | not written (VIT-0436) or no role (VIT-0431) | written, but the log was changed or has unreadable lines |
 | `--apply-config <file> --sha256 <hex>` | saved | checksum wrong (VIT-0014), not valid (VIT-0008) or not saved | – |
 | `--screenshots <folder>` | all images drawn | error | – |
 

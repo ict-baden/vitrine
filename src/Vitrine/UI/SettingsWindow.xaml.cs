@@ -1012,7 +1012,7 @@ public partial class SettingsWindow : Window, IThemedWindow
             AuditEventType.AppStopped => ("\uE71A", B("TextFillColorTertiaryBrush")),
             _ => ("\uE946", B("TextFillColorTertiaryBrush")),
         };
-        var title = Loc.Strings.GetString("Event_" + e.Event, CultureInfo.CurrentUICulture) ?? e.Event.ToString();
+        var title = Loc.Event(e.Event);
         // Bekannte englische Details übersetzt zeigen (im Protokoll bleiben sie sprachunabhängig)
         var detail = AuditDetails.TryLockedFor(e.Detail, out var duration) ? Loc.F("Audit_LockedFor", duration) : e.Detail;
         var text = string.Join(" · ", new[] { e.Actor, e.Method, detail }.Where(s => !string.IsNullOrEmpty(s)));
@@ -1064,10 +1064,43 @@ public partial class SettingsWindow : Window, IThemedWindow
         }
     }
 
+    /// <summary>Protokollbericht für einen Zeitraum (HTML und CSV daneben) für Prüfer und Einstellungs-Administratoren.</summary>
+    private async void LogReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (AuditReportDialog.Ask(this) is not { } choice) return;
+        var dlg = new SaveFileDialog { Filter = Loc.T("Audit_ReportFilter"), FileName = Platform.AuditReports.FileName(_session.MachineName, choice.Period) };
+        if (dlg.ShowDialog(this) != true) return;
+        VerifyResult.Visibility = Visibility.Visible;
+        VerifyText.Text = Loc.T("Audit_LogReportRunning");
+        VerifyResult.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+        var (folder, by) = (CurrentLogFolder(), OperatorName);
+        bool ok;
+        string? open = null;
+        try
+        {
+            // Neben dem UI-Thread: Prüfen und Lesen dauern bei großen Protokollen (BackgroundWork)
+            var (report, files) = await BackgroundWork.RunAsync(() => Platform.AuditReports.Write(dlg.FileName, folder, choice.Period, choice.Events, by),
+                busy => LogReportButton.IsEnabled = !busy);
+            ok = report.Chain.Ok && report.Unreadable.Count == 0;
+            VerifyText.Text = (ok ? "✓ " : "✗ ") + Platform.AuditReports.Message(report, files.Select(f => System.IO.Path.GetFileName(f)!), ", ");
+            open = files[0];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            ok = false;
+            VerifyText.Text = "✗ " + Loc.Error(ErrorCodes.AuditReportFailed, ex.Message);
+        }
+        VerifyResult.SetResourceReference(Border.BackgroundProperty, ok ? "SystemFillColorAttentionBackgroundBrush" : "SystemFillColorCriticalBackgroundBrush");
+        // Ist das Fenster inzwischen zu oder gesperrt, nichts mehr öffnen
+        if (open is null || _closed.IsCancellationRequested || _lock.Status == LockStatus.Locked) return;
+        try { Process.Start(new ProcessStartInfo(open) { UseShellExecute = true }); } catch { }
+    }
+
+    private string CurrentLogFolder() => CurrentLogFile() is { } file ? System.IO.Path.GetDirectoryName(file)! : _audit.LogDirectory;
+
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
     {
-        var file = CurrentLogFile();
-        var dir = file is null ? _audit.LogDirectory : System.IO.Path.GetDirectoryName(file)!;
+        var dir = CurrentLogFolder();
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true }); } catch { }
     }
 
@@ -1157,8 +1190,58 @@ internal static class FidoDialogs
         return result;
     }
 
-    /// <summary>Einfacher Dialog wie beim Entsperr-Kennwort: Felder, Hinweis, OK prüft (Fehlertext oder null = fertig).</summary>
-    private static void Show(Window owner, string title, string okText, (string Label, Control Box)[] fields, string hint, Func<string?> ok, int focus = 0)
+    private static void Show(Window owner, string title, string okText, (string Label, Control Box)[] fields, string hint, Func<string?> ok, int focus = 0) =>
+        FieldDialog.Create(owner, title, okText, fields, hint, ok, focus).ShowDialog();
+}
+
+/// <summary>Zeitraum und Ereignisse für den Protokollbericht.</summary>
+internal static class AuditReportDialog
+{
+    public static (ReportPeriod Period, AuditReportEvents Events)? Ask(Window owner)
+    {
+        var (window, result) = Create(owner, DateOnly.FromDateTime(DateTime.Now));
+        window.ShowDialog();
+        return result();
+    }
+
+    /// <returns>Dialog und seine Antwort: null, solange niemand bestätigt hat.</returns>
+    public static (Window Window, Func<(ReportPeriod Period, AuditReportEvents Events)?> Result) Create(Window owner, DateOnly today)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var period = ReportPeriod.Of(null, null, today);
+        var from = new TextBox { Text = period.From.ToString("d", culture) };
+        var to = new TextBox { Text = period.To.ToString("d", culture) };
+        var events = new ComboBox
+        {
+            SelectedValuePath = "Value", DisplayMemberPath = "Label", HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = Enum.GetValues<AuditReportEvents>().Select(e => new Choice(e, AuditReport.Name(e))).ToArray(),
+            SelectedValue = AuditReportEvents.All,
+        };
+        (ReportPeriod, AuditReportEvents)? result = null;
+        var window = FieldDialog.Create(owner, Loc.T("LogReport_Title"), Loc.T("LogReport_Create"),
+            [(Loc.T("LogReport_From"), from), (Loc.T("LogReport_To"), to), (Loc.T("LogReport_Events"), events)], Loc.T("LogReport_Hint"),
+            () =>
+            {
+                if (ReadDate(from.Text, culture) is not { } first) return Loc.F("LogReport_BadDate", from.Text, today.ToString("d", culture));
+                if (ReadDate(to.Text, culture) is not { } last) return Loc.F("LogReport_BadDate", to.Text, today.ToString("d", culture));
+                var chosen = new ReportPeriod(first, last);
+                if (!chosen.IsValid) return CoreText.F("AuditReport_BadPeriod", first.ToString("d", culture), last.ToString("d", culture));
+                result = (chosen, (AuditReportEvents)events.SelectedValue);
+                return null;
+            });
+        return (window, () => result);
+    }
+
+    /// <summary>Tag, wie ihn die Sprache schreibt, oder JJJJ-MM-TT.</summary>
+    private static DateOnly? ReadDate(string text, CultureInfo culture) =>
+        DateOnly.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ||
+        DateOnly.TryParse(text, culture, DateTimeStyles.AllowWhiteSpaces, out d) ? d : null;
+}
+
+/// <summary>Einfacher Dialog wie beim Entsperr-Kennwort: Felder, Hinweis, OK prüft (Fehlertext oder null = fertig).</summary>
+internal static class FieldDialog
+{
+    public static Window Create(Window owner, string title, string okText, (string Label, Control Box)[] fields, string hint, Func<string?> ok, int focus = 0)
     {
         var w = new Window
         {
@@ -1173,6 +1256,7 @@ internal static class FidoDialogs
         foreach (var (label, box) in fields)
         {
             stack.Children.Add(new TextBlock { Text = label, Style = (Style)owner.FindResource("Caption"), Margin = new Thickness(2, 8, 0, 6) });
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
             stack.Children.Add(box);
         }
         var err = new TextBlock { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
@@ -1192,7 +1276,7 @@ internal static class FidoDialogs
         w.Content = stack;
         w.SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(w, mica: false);
         w.Loaded += (_, _) => fields[focus].Box.Focus();
-        w.ShowDialog();
+        return w;
     }
 }
 

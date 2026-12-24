@@ -14,6 +14,7 @@ public sealed class CommandLineExitTests
     [InlineData(2)]
     [InlineData(3, "--quite")]
     [InlineData(3, "--keys")]
+    [InlineData(3, "--from", "2026-13-01")]
     public async Task Falscher_Aufruf_endet_mit_3_und_nicht_wie_eine_Pruefung(int expected, params string[] more)
     {
         using var dir = new TempDir();

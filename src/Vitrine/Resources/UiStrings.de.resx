@@ -415,6 +415,7 @@
 --rotate-audit-key – neuer Schlüssel für das Protokoll (als Administrator)
 --register-eventlog – Ereignisquelle registrieren (als Administrator)
 --authorization-report &lt;Datei&gt; [--quiet] – Berechtigungsbericht als HTML oder CSV
+--audit-report &lt;Datei&gt; [--from &lt;jjjj-mm-tt&gt;] [--to &lt;jjjj-mm-tt&gt;] [--events all|access|signatures|changes|problems] [--log &lt;Ordner&gt;] [--keys &lt;Datei&gt;] [--quiet] – Protokollbericht als HTML oder CSV
 --screenshots &lt;Ordner&gt; [--theme light|dark] – Bilder aller Fenster mit Beispieldaten
 --help – diese Übersicht
 Als .scr umbenannt: Bildschirmschoner</value>
@@ -1305,11 +1306,50 @@ Neuer Fingerabdruck (SHA-256): {0}</value>
   <data name="Audit_ReportFilter" xml:space="preserve">
     <value>HTML-Bericht und CSV (*.html)|*.html|Nur CSV (*.csv)|*.csv</value>
   </data>
+  <data name="Audit_LogReport" xml:space="preserve">
+    <value>Protokollbericht …</value>
+  </data>
+  <data name="Audit_LogReport_Tip" xml:space="preserve">
+    <value>Einträge eines Zeitraums zur Durchsicht – als HTML zum Lesen, Drucken und Unterschreiben und als CSV</value>
+  </data>
+  <data name="Audit_LogReportRunning" xml:space="preserve">
+    <value>Protokollbericht wird geschrieben …</value>
+  </data>
+  <data name="LogReport_Title" xml:space="preserve">
+    <value>Protokollbericht</value>
+  </data>
+  <data name="LogReport_Hint" xml:space="preserve">
+    <value>Beide Tage zählen mit, in Ortszeit. Der Bericht enthält Namen und Konten der Personen, die diesen Rechner benutzt haben.</value>
+  </data>
+  <data name="LogReport_From" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="LogReport_To" xml:space="preserve">
+    <value>Bis</value>
+  </data>
+  <data name="LogReport_Events" xml:space="preserve">
+    <value>Ereignisse</value>
+  </data>
+  <data name="LogReport_Create" xml:space="preserve">
+    <value>Speichern unter …</value>
+  </data>
+  <data name="LogReport_BadDate" xml:space="preserve">
+    <value>„{0}“ ist kein Datum. Beispiel: {1}</value>
+  </data>
   <data name="Report_Written" xml:space="preserve">
     <value>Berechtigungsbericht geschrieben: {0}</value>
   </data>
+  <data name="Report_LogWritten" xml:space="preserve">
+    <value>Protokollbericht geschrieben: {0}</value>
+  </data>
+  <data name="Report_LogEntries" xml:space="preserve">
+    <value>Einträge im Bericht: {0}</value>
+  </data>
   <data name="Error_VIT0435" xml:space="preserve">
     <value>Der Berechtigungsbericht konnte nicht geschrieben werden: {0}</value>
+  </data>
+  <data name="Error_VIT0436" xml:space="preserve">
+    <value>Der Protokollbericht konnte nicht geschrieben werden: {0}</value>
   </data>
   <data name="Reason_Title" xml:space="preserve">
     <value>Begründung der Änderung</value>
@@ -1325,6 +1365,24 @@ Neuer Fingerabdruck (SHA-256): {0}</value>
   </data>
   <data name="Event_ResponsibilityChanged" xml:space="preserve">
     <value>Verantwortung gewechselt</value>
+  </data>
+  <data name="Event_DesktopSwitchDetected" xml:space="preserve">
+    <value>Fremder Desktop während der Sperre</value>
+  </data>
+  <data name="Event_WindowsLockDetected" xml:space="preserve">
+    <value>Windows während der Sperre gesperrt</value>
+  </data>
+  <data name="Event_FidoKeyRegistered" xml:space="preserve">
+    <value>Sicherheitsschlüssel registriert</value>
+  </data>
+  <data name="Event_FidoKeyRevoked" xml:space="preserve">
+    <value>Sicherheitsschlüssel widerrufen</value>
+  </data>
+  <data name="Event_FidoKeyRejected" xml:space="preserve">
+    <value>Sicherheitsschlüssel abgelehnt</value>
+  </data>
+  <data name="Event_FidoCloneSuspected" xml:space="preserve">
+    <value>Sicherheitsschlüssel möglicherweise kopiert</value>
   </data>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Nur lesen: Zugriff als Prüfer</value>

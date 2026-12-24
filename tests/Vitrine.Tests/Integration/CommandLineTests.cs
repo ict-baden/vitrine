@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 using System.Text.RegularExpressions;
+using Vitrine.Core.Governance;
 using Vitrine.Core.Integration;
 using Vitrine.Core.Localization;
 using Vitrine.Core.Service;
@@ -29,6 +30,8 @@ public sealed partial class CommandLineTests
     [InlineData("--authorization-report", "report.html", "--quiet")]
     [InlineData("--authorization-report")] // meldet selbst VIT-0435, Exitcode 1
     [InlineData("--authorization-report", "--quiet")]
+    [InlineData("--audit-report", "report.html")]
+    [InlineData("--audit-report", "report.csv", "--from", "2026-10-01", "--to", "2026-12-31", "--events", "Access", "--log", @"\\server\audit$", "--keys", "keys.json", "--quiet")]
     [InlineData("--screenshots", "shots", "--theme", "dark")]
     [InlineData("--screenshots", "shots", "--mica")]
     [InlineData("--apply-config", @"C:\Temp\vitrine.json", "--sha256", "ABCD")]
@@ -54,6 +57,15 @@ public sealed partial class CommandLineTests
     [InlineData("--verify-log", "--verify-log", "--quiet")]
     [InlineData("--keys", "--verify-log", "log.jsonl", "--keys")]
     [InlineData("--keys", "--keys", "keys.json", "--quiet")] // --verify-log vergessen
+    [InlineData("--audit-report", "--audit-report", "--quiet")]
+    [InlineData("--from 2026-13-01", "--audit-report", "r.html", "--from", "2026-13-01")]
+    [InlineData("--to 31.12.2026", "--audit-report", "r.html", "--to", "31.12.2026")]
+    [InlineData("--from", "--audit-report", "r.html", "--from")]
+    [InlineData("--events login", "--audit-report", "r.html", "--events", "login")]
+    [InlineData("--events 1", "--audit-report", "r.html", "--events", "1")]
+    [InlineData("--events access,changes", "--audit-report", "r.html", "--events", "access,changes")]
+    [InlineData("--from", "--from", "2026-10-01")]
+    [InlineData("--log", "--verify-log", "audit.jsonl", "--log", "logs")]
     [InlineData("--screenshots", "--screenshots", "--theme", "dark")]
     [InlineData("--theme", "--screenshots", "shots", "--theme")]
     [InlineData("--apply-config", "--apply-config")]
@@ -81,6 +93,17 @@ public sealed partial class CommandLineTests
         Assert.False(cli.Has("--lock"));
         // Vorher galt „--quiet“ als Dateiname
         Assert.Null(CommandLine.Parse(["--export-audit-key", "--quiet"]).Value("--export-audit-key"));
+    }
+
+    [Fact]
+    public void Werte_des_Protokollberichts()
+    {
+        var cli = CommandLine.Parse(["--audit-report", "r.html", "--from", "2026-10-01", "--EVENTS", "Signatures"]);
+        Assert.Equal((new DateOnly(2026, 10, 1), null, AuditReportEvents.Signatures), (cli.Date("--from"), cli.Date("--to"), cli.Events));
+        Assert.Equal(AuditReportEvents.All, CommandLine.Parse(["--audit-report", "r.html"]).Events);
+        // Die Kurzhilfe nennt alle Werte
+        Assert.Contains($"--events {string.Join('|', Enum.GetNames<AuditReportEvents>()).ToLowerInvariant()}]",
+            LocalizationTests.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Resources/UiStrings.resx"))["Cli_Help"], StringComparison.Ordinal);
     }
 
     [Theory]

@@ -235,6 +235,7 @@ Since 0.5.0, see [Roles and governance](roles-and-governance.md).
 | `VIT-0433` | Please enter a reason of at least {0} characters. | The reason for an emergency sign-in, an administrator confirmation or a configuration change is missing or too short. Not a failed attempt. | Enter a meaningful reason. Minimum: `Unlock.BypassReasonMinLength` or `Security.ReasonMinLength`. |
 | `VIT-0434` | Emergency sign-in is only possible with the Windows password. | The emergency sign-in was attempted with another method. | Use the Windows password. |
 | `VIT-0435` | The authorization report could not be written: {0} | The file or the CSV next to it could not be written (folder missing, no permission, file open in another program), or `--authorization-report` was called without a file. | Choose another folder or close the file. |
+| `VIT-0436` | The audit log report could not be written: {0} | Since 1.0.1. Settings › Audit log › *Log report …* or `--audit-report`: the file or the CSV next to it could not be written (folder missing, no permission, file open in another program), a log file could not be read, the folder has no log, the first day is after the last one, or the target is itself named like a log file. | See the reason in the message; choose another folder or close the file. |
 
 ## VIT-045x – lock desktop
 

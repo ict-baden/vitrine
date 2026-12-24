@@ -15,6 +15,7 @@ the user's session without a key, as before: **not Part 11 capable** – see [Wi
 [Hash chain](#hash-chain) · [Signed audit log (format 3)](#signed-audit-log-format-3) ·
 [Changing the folder](#changing-the-folder) ·
 [Without the service (format 2)](#without-the-service-format-2) · [Verifying](#verifying) ·
+[Report for review](#report-for-review) ·
 [Copy on a network share](#copy-on-a-network-share) · [Windows event log](#windows-event-log) ·
 [What the log does and does not prove](#what-the-log-does-and-does-not-prove)
 
@@ -427,6 +428,59 @@ To read the exit code in PowerShell: `(Start-Process Vitrine.exe -ArgumentList '
 Lines that Vitrine writes to the per-user fallback folder because it cannot write to the main folder (format 2) form
 their own chain in the fallback file, which can be verified on its own. They are missing in the main file without a
 break there. All codes: [Error codes](error-codes.md#vit-03xx--audit-service-and-signed-audit-log).
+
+## Report for review
+
+Since 1.0.1 Vitrine writes the entries of a period as a report for the periodic review: **HTML** to read, print and
+sign, and **CSV** next to it for filtering. It is meant for auditors and configuration administrators
+([Roles](roles-and-governance.md#roles)); it only reads the log.
+
+- **Settings › Audit log › Log report …** asks for the first and last day (default: the previous month) and the events,
+  then for the file. Vitrine opens the report when it is ready.
+- **Command line:** [`--audit-report`](command-line.md#--audit-report-file).
+
+| Part | Content |
+|---|---|
+| Head | computers the entries come from, period with time zone, selected events, log folder, when and by whom the report was made, Vitrine version |
+| Integrity check | the result of verifying **all** files of the folder (as with `--verify-log <folder>`), the full fingerprints of the keys that signed, and lines in the period that cannot be read |
+| Summary | number of entries per event |
+| Entries | sequence number, local time with its offset and UTC, event (translated, and as in the log), person, sign-in method, detail, reason, [assurance](#assurance), session user; for `ConfigChanged` the changed values; for entries that had to wait for the service also the time Vitrine reported |
+| Review and approval | lines for *Prepared by*, *Reviewed by* and *Approved by* |
+
+The CSV has one line per entry with all fields of the log except hash, signature and key; `Data` is one column with
+`name=value` pairs. It is UTF-8 with BOM, quoted according to RFC 4180, and cells starting with `=`, `+`, `-` or `@` are
+prefixed with `'` so that spreadsheet programs do not run them as formulas. With more than 20,000 entries the HTML file
+contains only the summary and points to the CSV.
+
+| Events (`--events`) | Included |
+|---|---|
+| All events (`all`) | everything, also starts, stops and opened dialogs |
+| Locking and unlocking (`access`) | `Locked`, `Unlocked`, `UnlockFailed`, `UnlockDenied`, `UnlockBypass`, `ResponsibilityChanged`; `FidoKeyRejected` and `FidoCloneSuspected` when unlocking or confirming |
+| Electronic signatures (`signatures`) | `SignatureGranted`, `SignatureFailed`; `FidoKeyRejected` and `FidoCloneSuspected` when signing |
+| Changes (`changes`) | `ConfigChanged`, `FidoKeyRegistered`, `FidoKeyRevoked`, `AuditKeyRotated`, `AuditFormatSwitched`, `AuditDirectoryChanged`; `FidoKeyRejected` when registering or revoking |
+| Errors, failures and security actions (`problems`) | `Error`, `FailureActionTriggered`, `AgentLost`, `AgentStartFailed`, `SessionDisconnected`, `DesktopSwitchDetected`, `WindowsLockDetected`, `SessionEndRefused`, `AuditLocalMode`, `FidoCloneSuspected` |
+
+Keep in mind:
+
+- The report is a **copy without signature**. The log files with their chain and signatures remain the record; keep them.
+- It reads **one folder**, by default the one Vitrine writes to. After a [change of the folder](#changing-the-folder)
+  make a second report of the old one with `--log`. A folder with [network copies](#copy-on-a-network-share) of several
+  computers works too; the entries are then grouped by computer.
+- Days are local days of the computer that makes the report.
+- It contains personal data ([Data and privacy](data-and-privacy.md#personal-data-in-the-audit-log)).
+
+**Report of the previous quarter** as a scheduled task, run at the beginning of a quarter with an account in
+`Roles.Auditors`:
+
+```powershell
+$today = (Get-Date).Date
+$first = $today.AddDays(1 - $today.Day).AddMonths(-3 - ($today.Month - 1) % 3)
+$last  = $first.AddMonths(3).AddDays(-1)
+$out   = "\\fileserver\qa$\Vitrine\$env:COMPUTERNAME-audit-$($first.ToString('yyyy-MM')).html"
+$p = Start-Process "$env:ProgramFiles\Vitrine\Vitrine.exe" -Wait -PassThru -ArgumentList '--audit-report', "`"$out`"",
+    '--from', $first.ToString('yyyy-MM-dd'), '--to', $last.ToString('yyyy-MM-dd'), '--quiet'
+$p.ExitCode   # 0 = written, log intact; 2 = written, but the log was changed or has unreadable lines; 1 = not written
+```
 
 ## Copy on a network share
 

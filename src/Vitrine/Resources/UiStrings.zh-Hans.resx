@@ -416,6 +416,7 @@
 --rotate-audit-key – 审计日志的新密钥（以管理员身份）
 --register-eventlog – 注册事件源（以管理员身份）
 --authorization-report &lt;文件&gt; [--quiet] – 授权报告（HTML 或 CSV）
+--audit-report &lt;文件&gt; [--from &lt;yyyy-mm-dd&gt;] [--to &lt;yyyy-mm-dd&gt;] [--events all|access|signatures|changes|problems] [--log &lt;文件夹&gt;] [--keys &lt;文件&gt;] [--quiet] – 审计日志报告（HTML 或 CSV）
 --screenshots &lt;文件夹&gt; [--theme light|dark] – 所有窗口的示例数据图片
 --help – 显示此概览
 重命名为 .scr：屏幕保护程序</value>
@@ -1306,11 +1307,50 @@
   <data name="Audit_ReportFilter" xml:space="preserve">
     <value>HTML 报告和 CSV (*.html)|*.html|仅 CSV (*.csv)|*.csv</value>
   </data>
+  <data name="Audit_LogReport" xml:space="preserve">
+    <value>日志报告…</value>
+  </data>
+  <data name="Audit_LogReport_Tip" xml:space="preserve">
+    <value>某一时间段的条目，供审核——HTML 用于阅读、打印和签字，另附 CSV</value>
+  </data>
+  <data name="Audit_LogReportRunning" xml:space="preserve">
+    <value>正在写入审计日志报告…</value>
+  </data>
+  <data name="LogReport_Title" xml:space="preserve">
+    <value>审计日志报告</value>
+  </data>
+  <data name="LogReport_Hint" xml:space="preserve">
+    <value>包括起止两日，按本地时间计算。报告包含使用过此计算机的人员的姓名和帐户。</value>
+  </data>
+  <data name="LogReport_From" xml:space="preserve">
+    <value>从</value>
+  </data>
+  <data name="LogReport_To" xml:space="preserve">
+    <value>到</value>
+  </data>
+  <data name="LogReport_Events" xml:space="preserve">
+    <value>事件</value>
+  </data>
+  <data name="LogReport_Create" xml:space="preserve">
+    <value>另存为…</value>
+  </data>
+  <data name="LogReport_BadDate" xml:space="preserve">
+    <value>“{0}”不是日期。示例：{1}</value>
+  </data>
   <data name="Report_Written" xml:space="preserve">
     <value>已写入授权报告：{0}</value>
   </data>
+  <data name="Report_LogWritten" xml:space="preserve">
+    <value>审计日志报告已写入：{0}</value>
+  </data>
+  <data name="Report_LogEntries" xml:space="preserve">
+    <value>报告中的条目：{0}</value>
+  </data>
   <data name="Error_VIT0435" xml:space="preserve">
     <value>无法写入授权报告：{0}</value>
+  </data>
+  <data name="Error_VIT0436" xml:space="preserve">
+    <value>无法写入审计日志报告：{0}</value>
   </data>
   <data name="Reason_Title" xml:space="preserve">
     <value>更改原因</value>
@@ -1326,6 +1366,24 @@
   </data>
   <data name="Event_ResponsibilityChanged" xml:space="preserve">
     <value>负责人已变更</value>
+  </data>
+  <data name="Event_DesktopSwitchDetected" xml:space="preserve">
+    <value>锁定期间出现意外桌面</value>
+  </data>
+  <data name="Event_WindowsLockDetected" xml:space="preserve">
+    <value>锁定期间 Windows 被锁定</value>
+  </data>
+  <data name="Event_FidoKeyRegistered" xml:space="preserve">
+    <value>已注册安全密钥</value>
+  </data>
+  <data name="Event_FidoKeyRevoked" xml:space="preserve">
+    <value>已吊销安全密钥</value>
+  </data>
+  <data name="Event_FidoKeyRejected" xml:space="preserve">
+    <value>安全密钥被拒绝</value>
+  </data>
+  <data name="Event_FidoCloneSuspected" xml:space="preserve">
+    <value>安全密钥可能被复制</value>
   </data>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>只读：审核员访问</value>

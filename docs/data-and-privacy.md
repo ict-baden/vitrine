@@ -42,6 +42,7 @@ What Vitrine stores where, which personal data is in it, which connections are m
 | Audit log | `%ProgramData%\ICT-Baden\Vitrine\Logs\audit-YYYY-MM.jsonl`, or the folder in `Audit.Directory` | see [below](#personal-data-in-the-audit-log) | you – never deleted by Vitrine or by uninstalling |
 | Audit log, per-user fallback | `%LocalAppData%\Vitrine\Logs\` | as above, when the main folder cannot be written | you |
 | Audit log, old folder | `%ProgramData%\Vitrine\Logs\` | logs of builds before 0.1.0; no longer written | you |
+| Reports | wherever you save them | [log report](audit-log.md#report-for-review): the entries of a period with the personal data [below](#personal-data-in-the-audit-log); [authorization report](roles-and-governance.md#authorization-report): accounts, groups and their members. Only written on request. Restrict access to them and set a retention period like for the log itself | you |
 | Temporary settings file | `%TEMP%\vitrine-<random>.json` | the settings to be saved, when saving needs administrator rights | Vitrine, right after saving |
 | Temporary profile of the Microsoft sign-in window | `%LocalAppData%\ICT-Baden\Vitrine\WebView\<random>\` | WebView2 browser profile for one Microsoft sign-in (opened in private mode: cookies and site data stay in memory; the folder holds browser settings, caches and crash-report folders) | Vitrine, right after the sign-in window closes and the browser processes have ended; leftovers older than 10 minutes at the next start or sign-in |
 

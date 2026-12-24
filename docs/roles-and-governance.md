@@ -18,7 +18,7 @@ All of it is off or unchanged by default: without configuration Vitrine behaves 
 |---|---|---|---|
 | **Configuration administrator** | `Roles.ConfigAdmins` | open and change the settings, exit Vitrine (with `Security.SettingsAdminOnly` and `Security.ExitRequiresAdmin`, both on by default) | administrators |
 | **Security key registrar** | `Roles.Registrars` | register and revoke security keys for other persons (used by the security key method) | administrators |
-| **Auditor** | `Roles.Auditors` | view and export the audit log and the authorization report; nothing else | configuration administrators |
+| **Auditor** | `Roles.Auditors` | view the audit log, write the [log report](audit-log.md#report-for-review) and the [authorization report](#authorization-report); nothing else | configuration administrators |
 
 Entries use the syntax of `Unlock.AllowedGroups` ([Sign-in › Who may unlock](sign-in.md#who-may-unlock)): `DOMAIN\group`,
 a local group (`Vitrine-Auditors`, `.\Vitrine-Auditors`, `COMPUTER\group`, also with Entra accounts or groups as members –
@@ -223,7 +223,8 @@ rights in Vitrine.
 ```
 
 Review the authorization report periodically (e.g. quarterly), sign it and file it with your system documentation;
-filter the audit log for `UnlockBypass`, `ResponsibilityChanged` and `ConfigChanged` in your periodic review.
+look for `UnlockBypass`, `ResponsibilityChanged` and `ConfigChanged` in the [log report](audit-log.md#report-for-review)
+of the same period.
 
 ---
 

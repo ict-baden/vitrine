@@ -416,6 +416,7 @@
 --rotate-audit-key – nueva clave para el registro de auditoría (como administrador)
 --register-eventlog – registrar el origen de eventos (como administrador)
 --authorization-report &lt;archivo&gt; [--quiet] – informe de autorizaciones en HTML o CSV
+--audit-report &lt;archivo&gt; [--from &lt;aaaa-mm-dd&gt;] [--to &lt;aaaa-mm-dd&gt;] [--events all|access|signatures|changes|problems] [--log &lt;carpeta&gt;] [--keys &lt;archivo&gt;] [--quiet] – informe del registro de auditoría en HTML o CSV
 --screenshots &lt;carpeta&gt; [--theme light|dark] – imágenes de todas las ventanas con datos de ejemplo
 --help – este resumen
 Renombrado a .scr: protector de pantalla</value>
@@ -1306,11 +1307,50 @@ Nueva huella (SHA-256): {0}</value>
   <data name="Audit_ReportFilter" xml:space="preserve">
     <value>Informe HTML y CSV (*.html)|*.html|Solo CSV (*.csv)|*.csv</value>
   </data>
+  <data name="Audit_LogReport" xml:space="preserve">
+    <value>Informe del registro …</value>
+  </data>
+  <data name="Audit_LogReport_Tip" xml:space="preserve">
+    <value>Entradas de un período para su revisión, en HTML para leer, imprimir y firmar, y en CSV</value>
+  </data>
+  <data name="Audit_LogReportRunning" xml:space="preserve">
+    <value>Escribiendo el informe del registro de auditoría …</value>
+  </data>
+  <data name="LogReport_Title" xml:space="preserve">
+    <value>Informe del registro de auditoría</value>
+  </data>
+  <data name="LogReport_Hint" xml:space="preserve">
+    <value>Ambos días se incluyen, en hora local. El informe contiene nombres y cuentas de las personas que han usado este equipo.</value>
+  </data>
+  <data name="LogReport_From" xml:space="preserve">
+    <value>Desde</value>
+  </data>
+  <data name="LogReport_To" xml:space="preserve">
+    <value>Hasta</value>
+  </data>
+  <data name="LogReport_Events" xml:space="preserve">
+    <value>Eventos</value>
+  </data>
+  <data name="LogReport_Create" xml:space="preserve">
+    <value>Guardar como …</value>
+  </data>
+  <data name="LogReport_BadDate" xml:space="preserve">
+    <value>«{0}» no es una fecha. Ejemplo: {1}</value>
+  </data>
   <data name="Report_Written" xml:space="preserve">
     <value>Informe de autorizaciones escrito: {0}</value>
   </data>
+  <data name="Report_LogWritten" xml:space="preserve">
+    <value>Informe del registro de auditoría escrito: {0}</value>
+  </data>
+  <data name="Report_LogEntries" xml:space="preserve">
+    <value>Entradas en el informe: {0}</value>
+  </data>
   <data name="Error_VIT0435" xml:space="preserve">
     <value>No se pudo escribir el informe de autorizaciones: {0}</value>
+  </data>
+  <data name="Error_VIT0436" xml:space="preserve">
+    <value>No se pudo escribir el informe del registro de auditoría: {0}</value>
   </data>
   <data name="Reason_Title" xml:space="preserve">
     <value>Motivo del cambio</value>
@@ -1326,6 +1366,24 @@ Nueva huella (SHA-256): {0}</value>
   </data>
   <data name="Event_ResponsibilityChanged" xml:space="preserve">
     <value>Cambio de responsable</value>
+  </data>
+  <data name="Event_DesktopSwitchDetected" xml:space="preserve">
+    <value>Escritorio inesperado durante el bloqueo</value>
+  </data>
+  <data name="Event_WindowsLockDetected" xml:space="preserve">
+    <value>Windows bloqueado durante el bloqueo</value>
+  </data>
+  <data name="Event_FidoKeyRegistered" xml:space="preserve">
+    <value>Llave de seguridad registrada</value>
+  </data>
+  <data name="Event_FidoKeyRevoked" xml:space="preserve">
+    <value>Llave de seguridad revocada</value>
+  </data>
+  <data name="Event_FidoKeyRejected" xml:space="preserve">
+    <value>Llave de seguridad rechazada</value>
+  </data>
+  <data name="Event_FidoCloneSuspected" xml:space="preserve">
+    <value>Llave de seguridad posiblemente copiada</value>
   </data>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Solo lectura: acceso de auditor</value>

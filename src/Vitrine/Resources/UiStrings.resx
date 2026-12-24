@@ -415,6 +415,7 @@
 --rotate-audit-key – new key for the audit log (as administrator)
 --register-eventlog – register the event source (as administrator)
 --authorization-report &lt;file&gt; [--quiet] – authorization report as HTML or CSV
+--audit-report &lt;file&gt; [--from &lt;yyyy-mm-dd&gt;] [--to &lt;yyyy-mm-dd&gt;] [--events all|access|signatures|changes|problems] [--log &lt;folder&gt;] [--keys &lt;file&gt;] [--quiet] – audit log report as HTML or CSV
 --screenshots &lt;folder&gt; [--theme light|dark] – pictures of all windows with sample data
 --help – this overview
 Renamed to .scr: screen saver</value>
@@ -1305,11 +1306,50 @@ New fingerprint (SHA-256): {0}</value>
   <data name="Audit_ReportFilter" xml:space="preserve">
     <value>HTML report and CSV (*.html)|*.html|CSV only (*.csv)|*.csv</value>
   </data>
+  <data name="Audit_LogReport" xml:space="preserve">
+    <value>Log report …</value>
+  </data>
+  <data name="Audit_LogReport_Tip" xml:space="preserve">
+    <value>Entries of a period for review – as HTML to read, print and sign, and as CSV</value>
+  </data>
+  <data name="Audit_LogReportRunning" xml:space="preserve">
+    <value>Writing the audit log report …</value>
+  </data>
+  <data name="LogReport_Title" xml:space="preserve">
+    <value>Audit log report</value>
+  </data>
+  <data name="LogReport_Hint" xml:space="preserve">
+    <value>Both days are included, in local time. The report contains names and accounts of the persons who used this computer.</value>
+  </data>
+  <data name="LogReport_From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="LogReport_To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="LogReport_Events" xml:space="preserve">
+    <value>Events</value>
+  </data>
+  <data name="LogReport_Create" xml:space="preserve">
+    <value>Save as …</value>
+  </data>
+  <data name="LogReport_BadDate" xml:space="preserve">
+    <value>“{0}” is not a date. Example: {1}</value>
+  </data>
   <data name="Report_Written" xml:space="preserve">
     <value>Authorization report written: {0}</value>
   </data>
+  <data name="Report_LogWritten" xml:space="preserve">
+    <value>Audit log report written: {0}</value>
+  </data>
+  <data name="Report_LogEntries" xml:space="preserve">
+    <value>Entries in the report: {0}</value>
+  </data>
   <data name="Error_VIT0435" xml:space="preserve">
     <value>The authorization report could not be written: {0}</value>
+  </data>
+  <data name="Error_VIT0436" xml:space="preserve">
+    <value>The audit log report could not be written: {0}</value>
   </data>
   <data name="Reason_Title" xml:space="preserve">
     <value>Reason for the change</value>
@@ -1325,6 +1365,24 @@ New fingerprint (SHA-256): {0}</value>
   </data>
   <data name="Event_ResponsibilityChanged" xml:space="preserve">
     <value>Responsibility changed</value>
+  </data>
+  <data name="Event_DesktopSwitchDetected" xml:space="preserve">
+    <value>Unexpected desktop during the lock</value>
+  </data>
+  <data name="Event_WindowsLockDetected" xml:space="preserve">
+    <value>Windows locked during the lock</value>
+  </data>
+  <data name="Event_FidoKeyRegistered" xml:space="preserve">
+    <value>Security key registered</value>
+  </data>
+  <data name="Event_FidoKeyRevoked" xml:space="preserve">
+    <value>Security key revoked</value>
+  </data>
+  <data name="Event_FidoKeyRejected" xml:space="preserve">
+    <value>Security key refused</value>
+  </data>
+  <data name="Event_FidoCloneSuspected" xml:space="preserve">
+    <value>Security key possibly copied</value>
   </data>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Read-only: auditor access</value>

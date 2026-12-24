@@ -39,6 +39,9 @@ public static class Loc
     /// <summary>Meldung mit Fehlercode, Text aus <c>Error_VIT&lt;nnnn&gt;</c> in UiStrings.</summary>
     public static string Error(string code, params object?[] args) => ErrorCodes.Format(Strings, code, args);
 
+    /// <summary>Name eines Ereignisses im Protokoll („Gesperrt“); ohne Text die Kennung.</summary>
+    public static string Event(Core.Audit.AuditEventType type) => Strings.GetString("Event_" + type, CultureInfo.CurrentUICulture) ?? type.ToString();
+
     /// <summary>Kurzname eines Wochentags für die Zeitplan-Zeile („Mo“, „Mon“, „lun“ …).</summary>
     public static string Day(DayOfWeek d) => T("Day_" + d);
 }

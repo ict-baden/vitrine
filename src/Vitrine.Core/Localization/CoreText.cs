@@ -204,7 +204,7 @@ public static class ErrorCodes
     /// <summary>Nur Protokoll (Dienst): unerwarteter Fehler beim Bedienen einer Verbindung der Protokoll-Pipe.</summary>
     public const string AuditPipeFailed = "VIT-0333";
 
-    // ---- Rollen, Notfall-Anmeldung, Begründungen, Berechtigungsbericht (0.5.0; Texte VIT-0430–0434 CoreStrings, 0435 UiStrings) ----
+    // ---- Rollen, Notfall-Anmeldung, Begründungen, Berichte (0.5.0; Texte VIT-0430–0434 CoreStrings, 0435 und 0436 UiStrings) ----
     /// <summary>Warnung: Niemand hat die Rolle „Einstellungen“ (Administratoren ausgenommen, Rollengruppe leer).</summary>
     public const string NoConfigAdmin = "VIT-0430";
     /// <summary>Die angemeldete Person hat keine der verlangten Rollen.</summary>
@@ -217,6 +217,8 @@ public static class ErrorCodes
     public const string EmergencyNeedsWindowsPassword = "VIT-0434";
     /// <summary>Berechtigungsbericht konnte nicht geschrieben werden.</summary>
     public const string ReportFailed = "VIT-0435";
+    /// <summary>Protokollbericht konnte nicht geschrieben werden.</summary>
+    public const string AuditReportFailed = "VIT-0436";
     // ---- Sicherheitsschlüssel (Verfahren „fido“, docs/security-keys.md; CoreStrings) ----
     /// <summary>Windows-WebAuthn-API fehlt oder ist zu alt (webauthn.dll, Windows 10 1903 und neuer).</summary>
     public const string FidoUnavailable = "VIT-0400";

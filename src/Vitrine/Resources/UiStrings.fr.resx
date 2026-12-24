@@ -416,6 +416,7 @@
 --rotate-audit-key – nouvelle clé pour le journal d'audit (en tant qu'administrateur)
 --register-eventlog – inscrire la source d'événements (en tant qu'administrateur)
 --authorization-report &lt;fichier&gt; [--quiet] – rapport d'autorisations en HTML ou CSV
+--audit-report &lt;fichier&gt; [--from &lt;aaaa-mm-jj&gt;] [--to &lt;aaaa-mm-jj&gt;] [--events all|access|signatures|changes|problems] [--log &lt;dossier&gt;] [--keys &lt;fichier&gt;] [--quiet] – rapport du journal d'audit en HTML ou CSV
 --screenshots &lt;dossier&gt; [--theme light|dark] – images de toutes les fenêtres avec des données d'exemple
 --help – cet aperçu
 Renommé en .scr : écran de veille</value>
@@ -1306,11 +1307,50 @@ Nouvelle empreinte (SHA-256) : {0}</value>
   <data name="Audit_ReportFilter" xml:space="preserve">
     <value>Rapport HTML et CSV (*.html)|*.html|CSV uniquement (*.csv)|*.csv</value>
   </data>
+  <data name="Audit_LogReport" xml:space="preserve">
+    <value>Rapport du journal …</value>
+  </data>
+  <data name="Audit_LogReport_Tip" xml:space="preserve">
+    <value>Entrées d'une période à vérifier – en HTML pour lire, imprimer et signer, et en CSV</value>
+  </data>
+  <data name="Audit_LogReportRunning" xml:space="preserve">
+    <value>Écriture du rapport du journal d'audit …</value>
+  </data>
+  <data name="LogReport_Title" xml:space="preserve">
+    <value>Rapport du journal d'audit</value>
+  </data>
+  <data name="LogReport_Hint" xml:space="preserve">
+    <value>Les deux jours sont inclus, en heure locale. Le rapport contient les noms et comptes des personnes qui ont utilisé cet ordinateur.</value>
+  </data>
+  <data name="LogReport_From" xml:space="preserve">
+    <value>Du</value>
+  </data>
+  <data name="LogReport_To" xml:space="preserve">
+    <value>Au</value>
+  </data>
+  <data name="LogReport_Events" xml:space="preserve">
+    <value>Événements</value>
+  </data>
+  <data name="LogReport_Create" xml:space="preserve">
+    <value>Enregistrer sous …</value>
+  </data>
+  <data name="LogReport_BadDate" xml:space="preserve">
+    <value>« {0} » n'est pas une date. Exemple : {1}</value>
+  </data>
   <data name="Report_Written" xml:space="preserve">
     <value>Rapport d'autorisations écrit : {0}</value>
   </data>
+  <data name="Report_LogWritten" xml:space="preserve">
+    <value>Rapport du journal d'audit écrit : {0}</value>
+  </data>
+  <data name="Report_LogEntries" xml:space="preserve">
+    <value>Entrées dans le rapport : {0}</value>
+  </data>
   <data name="Error_VIT0435" xml:space="preserve">
     <value>Le rapport d'autorisations n'a pas pu être écrit : {0}</value>
+  </data>
+  <data name="Error_VIT0436" xml:space="preserve">
+    <value>Le rapport du journal d'audit n'a pas pu être écrit : {0}</value>
   </data>
   <data name="Reason_Title" xml:space="preserve">
     <value>Motif de la modification</value>
@@ -1326,6 +1366,24 @@ Nouvelle empreinte (SHA-256) : {0}</value>
   </data>
   <data name="Event_ResponsibilityChanged" xml:space="preserve">
     <value>Changement de responsable</value>
+  </data>
+  <data name="Event_DesktopSwitchDetected" xml:space="preserve">
+    <value>Bureau inattendu pendant le verrouillage</value>
+  </data>
+  <data name="Event_WindowsLockDetected" xml:space="preserve">
+    <value>Windows verrouillé pendant le verrouillage</value>
+  </data>
+  <data name="Event_FidoKeyRegistered" xml:space="preserve">
+    <value>Clé de sécurité enregistrée</value>
+  </data>
+  <data name="Event_FidoKeyRevoked" xml:space="preserve">
+    <value>Clé de sécurité révoquée</value>
+  </data>
+  <data name="Event_FidoKeyRejected" xml:space="preserve">
+    <value>Clé de sécurité refusée</value>
+  </data>
+  <data name="Event_FidoCloneSuspected" xml:space="preserve">
+    <value>Clé de sécurité peut-être copiée</value>
   </data>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Lecture seule : accès auditeur</value>

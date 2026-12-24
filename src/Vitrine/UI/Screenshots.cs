@@ -105,6 +105,13 @@ internal static class Screenshots
             await IdleAsync(250);
             Save(settings, Path.Combine(dir, $"settings-{page}-{theme}.png"), Background());
         }
+        // Dialog des Protokollberichts: nur zur Prüfung des Layouts, nicht für docs/assets
+        var layoutDir = Path.Combine(dir, "layout");
+        Directory.CreateDirectory(layoutDir);
+        var (logReport, _) = AuditReportDialog.Create(settings, new DateOnly(2026, 12, 15));
+        await ShowOffscreenAsync(logReport);
+        Save(logReport, Path.Combine(layoutDir, $"log-report-{theme}.png"), Background());
+        logReport.Close();
         settings.Close();
 
         // ---- Info ----
@@ -159,8 +166,6 @@ internal static class Screenshots
         }
 
         // ---- Reiter der Verfahren mit 2–5 Verfahren, Tastaturhinweise (nur zur Prüfung des Layouts, Unterordner „layout“, nicht für docs/assets) ----
-        var layoutDir = Path.Combine(dir, "layout");
-        Directory.CreateDirectory(layoutDir);
         // Dazu einmal mit den Hinweisen auf Feststelltaste und Belegung unter dem Kennwort
         var capsLock = new KeyboardStatus(true, "US", ["US", "Deutsch"]);
         foreach (var (name, ids, keyboard) in new (string, string[], KeyboardStatus?)[]
