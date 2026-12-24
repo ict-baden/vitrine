@@ -193,7 +193,7 @@ Registry: `Roles` → `…\Vitrine\Roles` (`ConfigAdmins`, `Registrars`, `Audito
 | Setting | Type | Default | Policy | Meaning |
 |---|---|---|---|---|
 | `Audit.Enabled` | boolean | `true` | Enable audit log | Off = no file, no network copy, no event log entries |
-| `Audit.Directory` | text | empty | Log directory | Empty = `%ProgramData%\ICT-Baden\Vitrine\Logs`; environment variables allowed. With the service, only a folder that users cannot change (VIT-0323); a change is recorded in both folders and the chain continues – [Changing the folder](audit-log.md#changing-the-folder) |
+| `Audit.Directory` | text | empty | Log directory | Empty = `%ProgramData%\ICT-Baden\Vitrine\Logs`; environment variables allowed. With the service, give users read access only; a folder that they can change is not used (VIT-0323, [details](audit-log.md#with-the-service-format-3)); a change is recorded in both folders and the chain continues – [Changing the folder](audit-log.md#changing-the-folder) |
 | `Audit.NetworkDirectory` | text | empty | Network copy | Every line is also appended to `<folder>\<COMPUTER>-audit-yyyy-MM.jsonl`, e.g. `\\server\audit$\Vitrine` |
 | `Audit.EventLog` | boolean | `true` | Windows event log | Also write to the *Application* log, source `ICT-Baden Vitrine` |
 | `Audit.LogLockState` | boolean | `true` | Log lock/unlock | Off = only failed attempts, signatures and changes |

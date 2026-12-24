@@ -100,7 +100,7 @@
       <string id="Audit_Enabled">Enable audit log</string>
       <string id="Audit_Enabled_Help">If disabled, Vitrine writes no audit log: no file, no network copy and no event log entries.</string>
       <string id="Audit_Directory">Log directory</string>
-      <string id="Audit_Directory_Help">Folder of the audit log (hash chain, one file per month). Empty = %ProgramData%\ICT-Baden\Vitrine\Logs. Environment variables are allowed. Users need the right to create and append files there, not to change them.</string>
+      <string id="Audit_Directory_Help">Folder of the audit log (hash chain, one file per month). Empty = %ProgramData%\ICT-Baden\Vitrine\Logs. Environment variables are allowed. With the Vitrine service (default), give users read access only: the service writes the log. It does not use a folder in which users can delete files or change permissions (VIT-0323), but it does not notice a mere right to create or write files there, and lines added by users break the verification of the log. Without the service, users need the right to create and append files there, not to change them.</string>
       <string id="Audit_NetworkDirectory">Network copy</string>
       <string id="Audit_NetworkDirectory_Help">Additional copy of every audit entry in this folder, file &lt;COMPUTER&gt;-audit-yyyy-MM.jsonl, for example \\server\audit$\Vitrine. It is written in the background, so a slow share never holds up Vitrine.</string>
       <string id="Audit_EventLog">Windows event log</string>

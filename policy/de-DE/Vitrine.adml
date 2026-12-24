@@ -100,7 +100,7 @@
       <string id="Audit_Enabled">Protokoll schreiben</string>
       <string id="Audit_Enabled_Help">Wenn deaktiviert, schreibt Vitrine kein Protokoll: keine Datei, keine Netzkopie und keine Einträge im Ereignisprotokoll.</string>
       <string id="Audit_Directory">Protokollordner</string>
-      <string id="Audit_Directory_Help">Ordner des Protokolls (Hash-Kette, eine Datei pro Monat). Leer = %ProgramData%\ICT-Baden\Vitrine\Logs. Umgebungsvariablen sind erlaubt. Benutzer brauchen dort das Recht, Dateien anzulegen und anzuhängen, nicht sie zu ändern.</string>
+      <string id="Audit_Directory_Help">Ordner des Protokolls (Hash-Kette, eine Datei pro Monat). Leer = %ProgramData%\ICT-Baden\Vitrine\Logs. Umgebungsvariablen sind erlaubt. Mit dem Vitrine-Dienst (Standard) geben Sie Benutzern dort nur Leserechte: Das Protokoll schreibt der Dienst. Einen Ordner, in dem Benutzer Dateien löschen oder Rechte ändern können, verwendet er nicht (VIT-0323); ein bloßes Recht, dort Dateien anzulegen oder zu schreiben, fällt ihm aber nicht auf, und Zeilen von Benutzern lassen die Prüfung des Protokolls scheitern. Ohne den Dienst brauchen Benutzer dort das Recht, Dateien anzulegen und anzuhängen, nicht sie zu ändern.</string>
       <string id="Audit_NetworkDirectory">Kopie auf Netzlaufwerk</string>
       <string id="Audit_NetworkDirectory_Help">Zusätzliche Kopie jedes Protokolleintrags in diesem Ordner, Datei &lt;COMPUTER&gt;-audit-yyyy-MM.jsonl, z. B. \\server\audit$\Vitrine. Sie wird im Hintergrund geschrieben; eine langsame Freigabe hält Vitrine nie auf.</string>
       <string id="Audit_EventLog">Windows-Ereignisprotokoll</string>

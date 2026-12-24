@@ -34,6 +34,19 @@ public sealed class RepositoryTests
         Assert.Contains("{ui:T Sec_Action_Desc}", File.ReadAllText(Path.Combine(RepoPaths.Root, "src/Vitrine/UI/SettingsWindow.xaml")));
     }
 
+    [Theory]
+    [InlineData("en-US", "With the Vitrine service (default), give users read access only", "Without the service, users need the right to create and append files")]
+    [InlineData("de-DE", "Mit dem Vitrine-Dienst (Standard) geben Sie Benutzern dort nur Leserechte", "Ohne den Dienst brauchen Benutzer dort das Recht, Dateien anzulegen und anzuhängen")]
+    public void Richtlinie_zum_Protokollordner_nennt_die_Rechte_mit_und_ohne_Dienst(string policy, string with, string without)
+    {
+        // Prüfung vom 2026-12-24: Der Text empfahl das Recht zum Anhängen für alle. Mit Dienst fallen fremde Zeilen erst bei der
+        // Prüfung des Protokolls auf, denn einen Ordner mit diesem Recht lehnt der Dienst nicht ab
+        var help = XDocument.Load(Path.Combine(RepoPaths.Root, $"policy/{policy}/Vitrine.adml")).Descendants()
+            .Single(e => e.Name.LocalName == "string" && (string?)e.Attribute("id") == "Audit_Directory_Help").Value;
+        Assert.Contains(with, help);
+        Assert.Contains(without, help);
+    }
+
     [Fact]
     public void Vitrine_laedt_keine_Startup_Hooks()
     {
