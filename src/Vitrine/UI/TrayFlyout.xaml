@@ -53,21 +53,21 @@
             </Button>
 
             <UniformGrid x:Name="Tiles" Rows="1" Margin="10,8,10,0">
-                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="Blank_Click">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Top" Click="Blank_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_LockBlank}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="Log_Click">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Top" Click="Log_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_Log}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="About_Click">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Top" Click="About_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_About}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
