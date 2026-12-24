@@ -112,11 +112,19 @@ public sealed class RepositoryTests
         var version = csproj.Descendants("PackageReference").Single(p => p.Attribute("Include")!.Value == "Microsoft.Web.WebView2").Attribute("Version")!.Value;
         var script = File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/scripts/check-broker-licence.ps1"));
         Assert.Contains($"$WebView2Version = '{version}'", script);
-        Assert.Contains("$LoaderHash = '", script);
+        var hash = Regex.Match(script, @"\$LoaderHash = '(?<h>[0-9a-f]{64})'").Groups["h"].Value;
+        Assert.Equal(64, hash.Length);
         Assert.Contains("LoaderHash", File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/scripts/msi-test.ps1")));
         var notices = File.ReadAllText(Path.Combine(RepoPaths.Root, "THIRD-PARTY-NOTICES.txt"));
         Assert.Contains($"Microsoft Edge WebView2 SDK {version}", notices);
-        Assert.Contains("WebView2Loader.dll", notices);
+        Assert.Contains($"(win-x64 SHA-256 {hash}", notices);
+        // Überall sonst, wo die Version steht, dieselbe – sonst bleibt beim Anheben eine Stelle zurück
+        var entra = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/entra-id.md"));
+        Assert.Contains(hash, entra);
+        var pages = RepoPaths.Files("docs", "*.md").Append(Path.Combine(RepoPaths.Root, "CLAUDE.md")).Append(Path.Combine(RepoPaths.Root, "THIRD-PARTY-NOTICES.txt"));
+        foreach (var file in pages)
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"\b1\.0\.\d{4}\.\d+\b"))
+                Assert.True(m.Value == version, $"{Path.GetRelativePath(RepoPaths.Root, file)}: WebView2 {m.Value} statt {version}");
         Assert.Contains("D. Microsoft Edge WebView2 SDK licence", notices);
     }
 

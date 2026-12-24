@@ -14,6 +14,7 @@ Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://ke
 
 ### Sicherheit
 - **.NET-Pakete 10.0.16:** `System.Formats.Cbor` (vorher 10.0.15), `System.ServiceProcess.ServiceController` und `System.DirectoryServices.Protocols` (vorher 10.0.13; THIRD-PARTY-NOTICES.txt Einträge 6, 9 und 10). Behebt CVE-2026-128145, eine Denial-of-Service-Lücke beim Prüfen von JSON- und CBOR-Daten ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)); Vitrine liest mit CBOR die Antworten von FIDO2-Sicherheitsschlüsseln. Die Lücke steckt auch in der .NET-Laufzeit bis 10.0.15, die MSI und `Vitrine.exe` mitbringen. **Wer das ZIP einsetzt,** aktualisiert die .NET 10 Desktop Runtime auf dem Gerät selbst auf mindestens 10.0.16. Lizenz (MIT) unverändert.
+- **`Microsoft.Web.WebView2` 1.0.4402.50 statt 1.0.4258.31** (THIRD-PARTY-NOTICES.txt Eintrag 8): aktueller Stand des SDK für Vitrines Microsoft-Anmeldefenster. Lizenztext und Hinweisdatei des Pakets sind unverändert, die Prüfsumme von `WebView2Loader.dll` ist nachgezogen.
 
 ## [0.5.1] – 2026-11-12
 

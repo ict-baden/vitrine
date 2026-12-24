@@ -14,7 +14,7 @@
       - msalruntime.dll in einem angegebenen Paket fehlt oder eine andere SHA-256-Prüfsumme hat als die aus dem Paket
         0.20.4 (b17764a7…).
     Dazu der Lader des eigenen Anmeldefensters (WebView2Loader.dll aus Microsoft.Web.WebView2, seit 2026-10): Das Skript
-    scheitert, wenn eine andere Version als 1.0.4258.31 aufgelöst ist, die nuspec nicht auf die Lizenzdatei LICENSE.txt
+    scheitert, wenn eine andere Version als 1.0.4402.50 aufgelöst ist, die nuspec nicht auf die Lizenzdatei LICENSE.txt
     verweist, deren Text sich geändert hat (BSD-artige Lizenz, Prüfsumme) oder WebView2Loader.dll in einem Paket fehlt
     bzw. eine andere Prüfsumme hat.
     Pakete: Ordner (-Directory), ZIP (-Zip), Einzeldatei-Exe (-SingleFile, liest das Bundle-Verzeichnis der .NET-Exe)
@@ -43,10 +43,10 @@ $ExpectedNupkgHash = '5b89bba3da0ba3c934e8ef441053717c635668c887bcbc62187ef2612f
 $DllName = 'msalruntime.dll'
 
 # Lader des Anmeldefensters (Microsoft.Web.WebView2). Ändern nur nach Lizenzprüfung (LICENSE.txt im Paket, THIRD-PARTY-NOTICES.txt).
-$WebView2Version = '1.0.4258.31'
+$WebView2Version = '1.0.4402.50'
 $WebView2LicenceHash = '0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55' # LICENSE.txt im Paket (BSD-artig)
 $LoaderName = 'WebView2Loader.dll'
-$LoaderHash = '3426dcc55fdfb8b5e7ac623cf33b4ccf283fbf68a0c5a65bddfdb4d749a8abee' # runtimes/win-x64/native/WebView2Loader.dll
+$LoaderHash = 'aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3' # runtimes/win-x64/native/WebView2Loader.dll
 # Jede ausgelieferte Datei mit der erwarteten Prüfsumme
 $Expected = [ordered]@{ $DllName = $ExpectedHash; $LoaderName = $LoaderHash }
 

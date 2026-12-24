@@ -231,7 +231,7 @@ Without the service (single exe, `SERVICE=0`, or the service stopped) Vitrine la
 Still open (see [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt)):
 
 - **`msalruntime.dll`** (NuGet `Microsoft.Identity.Client.NativeInterop`, needed for the Windows account broker) ships in version **0.20.4, the last one under the MIT licence**; from 0.20.6 on, Microsoft's licence terms do not permit redistribution. Vitrine therefore stays on MSAL.NET 4.84.1 until Microsoft answers [the question about the licence change](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/6118); fixes in newer MSAL or MSAL runtime versions do not reach Vitrine meanwhile (none of the MSAL.NET fixes up to 4.91.1 applies to how Vitrine uses MSAL; the runtime's changes are not published). The CI checks version, licence and checksum ([Entra ID](entra-id.md#windows-account-broker-wam-and-microsoft-licence-terms)). The runtime is closed source; what it sends was checked statically only ([Data and privacy](data-and-privacy.md#what-the-msal-runtime-sends)).
-- **`WebView2Loader.dll`** and the WebView2 SDK assemblies (NuGet `Microsoft.Web.WebView2` 1.0.4258.31) ship for the sign-in window under the package's BSD-style licence (checked from the package; the CI checks version, licence text and checksum).
+- **`WebView2Loader.dll`** and the WebView2 SDK assemblies (NuGet `Microsoft.Web.WebView2` 1.0.4402.50) ship for the sign-in window under the package's BSD-style licence (checked from the package; the CI checks version, licence text and checksum).
 - **`Microsoft.Windows.SDK.NET.dll`** (Windows SDK licence) ships because Windows Hello uses a WinRT API – a documented exception to the company guideline.
 
 ## Test status

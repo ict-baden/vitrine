@@ -50,7 +50,7 @@
          für den einen Versuch. Lizenz aus dem Paket (nuspec <license type="file">LICENSE.txt</license>): BSD-artig
          (Weitergabe als Binärdatei mit Copyright-Hinweis erlaubt), auch für WebView2Loader.dll; Text in
          THIRD-PARTY-NOTICES.txt. Die WebView2-Laufzeit selbst gehört zu Windows und wird nicht mitgeliefert. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <!-- Sicherheitsschlüssel im Active Directory (Fido.Store = ActiveDirectory): LDAP mit Negotiate, Signieren und
          Verschlüsseln. Microsoft, Lizenzausdruck MIT (nuspec); Eintrag in THIRD-PARTY-NOTICES.txt. -->
     <PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.16" />

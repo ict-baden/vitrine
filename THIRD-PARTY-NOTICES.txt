@@ -76,14 +76,14 @@ Vitrine itself is licensed under the MIT licence (see LICENSE).
    Licence: Microsoft Reciprocal License (MS-RL) (section C)
 
 
-8. Microsoft Edge WebView2 SDK 1.0.4258.31 - Vitrine's own Microsoft sign-in window (default since 2026-10 instead of
+8. Microsoft Edge WebView2 SDK 1.0.4402.50 - Vitrine's own Microsoft sign-in window (default since 2026-10 instead of
    the Windows account broker; a profile that exists only for one sign-in attempt)
    (NuGet package "Microsoft.Web.WebView2")
    Files: Microsoft.Web.WebView2.Core.dll, Microsoft.Web.WebView2.Wpf.dll, Microsoft.Web.WebView2.WinForms.dll,
-   WebView2Loader.dll (win-x64 SHA-256 3426dcc55fdfb8b5e7ac623cf33b4ccf283fbf68a0c5a65bddfdb4d749a8abee;
+   WebView2Loader.dll (win-x64 SHA-256 aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3;
    next to Vitrine.exe in the MSI and the ZIP, bundled into Vitrine.exe)
-   Source: https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4258.31 (package SHA-256
-   56f7f4b8bf9aee4b8efefbbdd4f67d5f74ebd1b100ed0806da71bf76af481aa9, signed by Microsoft)
+   Source: https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50 (package SHA-256
+   ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b, signed by Microsoft)
    Copyright (C) Microsoft Corporation. All rights reserved.
    Licence: the package's own licence file LICENSE.txt (nuspec <license type="file">), a BSD-style licence that
    permits redistribution in binary form with this notice (section D). The package's NOTICE.txt lists Antlr3.Runtime
@@ -511,7 +511,7 @@ A "contributor" is any person that distributes its contribution under this licen
          implied warranties of merchantability, fitness for a particular purpose and non-infringement.
 
 -------------------------------------------------------------------------------
-D. Microsoft Edge WebView2 SDK licence (LICENSE.txt of the NuGet package Microsoft.Web.WebView2 1.0.4258.31)
+D. Microsoft Edge WebView2 SDK licence (LICENSE.txt of the NuGet package Microsoft.Web.WebView2 1.0.4402.50)
 -------------------------------------------------------------------------------
 
 Copyright (C) Microsoft Corporation. All rights reserved.

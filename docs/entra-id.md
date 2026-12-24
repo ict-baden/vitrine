@@ -432,10 +432,10 @@ What the runtime contacts and whether it updates itself: [Data and privacy](data
 
 ### WebView2 SDK licence
 
-The sign-in window uses the NuGet package `Microsoft.Web.WebView2` **1.0.4258.31**. Vitrine ships its managed
+The sign-in window uses the NuGet package `Microsoft.Web.WebView2` **1.0.4402.50**. Vitrine ships its managed
 assemblies and the loader `WebView2Loader.dll` (win-x64 SHA-256
-`3426dcc55fdfb8b5e7ac623cf33b4ccf283fbf68a0c5a65bddfdb4d749a8abee`; package SHA-256
-`56f7f4b8bf9aee4b8efefbbdd4f67d5f74ebd1b100ed0806da71bf76af481aa9`, signed by Microsoft). The package declares
+`aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3`; package SHA-256
+`ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b`, signed by Microsoft). The package declares
 `<license type="file">LICENSE.txt</license>`: a BSD-style licence that permits redistribution in binary form with the
 copyright notice and disclaimer (text in `THIRD-PARTY-NOTICES.txt`, section D). The package's `NOTICE.txt` lists
 Antlr3 and StringTemplate4, which belong to its build tools and are not shipped. The WebView2 **Runtime** is not shipped –
