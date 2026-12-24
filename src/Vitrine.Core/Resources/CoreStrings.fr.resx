@@ -143,6 +143,9 @@
   <data name="Error_VIT0163" xml:space="preserve">
     <value>DisableLockWorkstation est défini par une stratégie ordinateur ; Vitrine ne le modifie pas.</value>
   </data>
+  <data name="Error_VIT0164" xml:space="preserve">
+    <value>L'écran Ctrl+Alt+Suppr n'a pas pu être restreint pendant le verrouillage ({0}). Le Gestionnaire des tâches, Se déconnecter, Modifier un mot de passe et le bouton Marche/Arrêt y sont peut-être accessibles. Windows ne laisse définir ces valeurs que par le service Vitrine ou par un administrateur.</value>
+  </data>
   <data name="Pin_DisplayName" xml:space="preserve">
     <value>Mot de passe de déverrouillage</value>
   </data>

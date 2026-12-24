@@ -662,6 +662,9 @@
   <data name="Notice_PluginTitle" xml:space="preserve">
     <value>Plug-in non chargé</value>
   </data>
+  <data name="Notice_RestrictionsTitle" xml:space="preserve">
+    <value>Ctrl + Alt + Suppr non restreint</value>
+  </data>
   <data name="Overlay_DateFormat" xml:space="preserve">
     <value>dddd d MMMM</value>
   </data>
@@ -807,7 +810,7 @@
     <value>Restreindre Ctrl + Alt + Suppr</value>
   </data>
   <data name="Sec_Sas_Desc" xml:space="preserve">
-    <value>Pendant le verrouillage, masque à cet endroit le Gestionnaire des tâches, Se déconnecter, Modifier un mot de passe et Verrouiller ; Win + L ne fait rien.</value>
+    <value>Pendant le verrouillage, masque à cet endroit le Gestionnaire des tâches, Se déconnecter, Modifier un mot de passe, le bouton Marche/Arrêt et Verrouiller ; Win + L ne fait rien. Nécessite le service Vitrine.</value>
   </data>
   <data name="Sec_SettingsAdmin" xml:space="preserve">
     <value>Paramètres réservés aux administrateurs</value>

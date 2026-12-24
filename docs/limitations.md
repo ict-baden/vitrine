@@ -14,8 +14,11 @@ flowchart LR
         direction TB
         H["Input blocker<br>low-level hooks, own thread,<br>renewed every 5 s"]
         O["Overlay per monitor<br>catches clicks, on top,<br>keeps the foreground"]
+    end
+    subgraph D["Service ICT-Baden Vitrine – SYSTEM"]
         S["Ctrl+Alt+Del restricted<br>Task Manager, Sign out,<br>Change a password, Power, Lock hidden;<br>Win+L off"]
     end
+    V -->|"locked, unlocked"| D
     V -.->|"ends while locked"| W["Watchdog<br>Vitrine.exe --watchdog"]
     W --> L["Lock Windows"]
 ```
@@ -27,16 +30,17 @@ flowchart LR
 - **Dialog:** input only reaches the unlock dialog and Vitrine's Microsoft sign-in window (allowed by window handle, not by process). During a Microsoft or Hello sign-in, pop-ups of Vitrine's own sign-in window and windows of the processes in `Security.AuthUiProcesses` (only from protected folders) may receive input too – for `msedgewebview2.exe` only windows that were **not already visible** when the sign-in started, and never standard dialogs (file, print). Teams, Outlook and other apps that use WebView2 stay blocked, but a window that one of them opens *during* those 2 minutes would get input – the same as before 0.4.0. The sign-in window shows only Microsoft's sign-in pages and the hosts in `Entra.AllowedSignInHosts`; a federation page added there can be used by anyone at the locked device.
 - **Microsoft sign-in window** (default since 0.4.0): Conditional Access conditions that need the Windows device identity (*require compliant device*, *require hybrid joined device*) are **not** met – exclude the Vitrine app from such policies or use `Entra.UseBroker = true` on single-user devices ([Entra ID](entra-id.md#conditional-access)). Windows Hello for Business is not offered in the window (only with the broker). The window needs the Microsoft Edge WebView2 Runtime (VIT-0190 without it; no fallback to the default browser). Its profile folder is deleted after the browser processes end; if that fails (file still locked), it is deleted at the next start or sign-in – until then it holds no cookies (private mode) but browser caches of Microsoft's sign-in page. FIDO2 security keys and passkeys in the window and while locked have not yet been tested on a device.
 - **Crash-safe:** at start, Vitrine cleans up leftovers of an earlier session (Ctrl+Alt+Del values, its own `DisableLockWorkstation`, mouse pointers, lock state). The lock sets the input blocker and overlays first; if a later step fails (e.g. the Ctrl+Alt+Del values), the lock stays complete and the error is logged.
-- **No administrator rights:** Vitrine runs as a normal user process (`asInvoker`).
+- **No administrator rights:** Vitrine runs as a normal user process (`asInvoker`). What needs more – the Ctrl+Alt+Del and Win+L values below, the signed audit log – is done by the service.
 
 ## Ctrl+Alt+Del
 
 No application can intercept this key combination – Windows protects it. While locked, Vitrine therefore sets the user policies *DisableTaskMgr*, *DisableChangePassword*, *NoLogoff* and (since 2026-10-21) *NoClose*: **Task Manager, Sign out, Change a password and the power button (Restart, Shut down)** disappear from the Ctrl+Alt+Del screen. Since 2026-10-26 it also sets *DisableLockWorkstation*, so **Lock** disappears too and <kbd>Win</kbd>+<kbd>L</kbd> does nothing – see [Win+L](#winl-and-other-ways-windows-locks).
 
 - **Switch user** remains. It does not change the running programs; it shows the Windows sign-in screen, and coming back needs the Windows password.
-- Vitrine backs up the previous values first, then sets them on every lock, and restores them after unlocking, on exit, at the next start after a crash, or through the watchdog. Only these four values are ever written back. *DisableLockWorkstation* has its own, stricter handling (next section).
+- **The service sets them** (since 1.0.1). They are under `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies`, and Windows gives users only read access there. Up to 0.5.1 Vitrine tried it as the user and ignored the failure, so for standard users **none of these entries was ever hidden**. Now Vitrine tells the service when it is locked and whether `Security.RestrictCtrlAltDel` and `Lock.ReplaceWinL` apply in this session, and the service writes exactly these five values into the profile of the session user (`HKU\<SID>`) and removes them again. Vitrine checks five seconds later whether they are set.
+- **Without the service** (single exe, `SERVICE=0`, service stopped) this works only if Vitrine itself runs with administrator rights. Otherwise Task Manager, Sign out, Change a password, the power button and *Lock* stay available on the Ctrl+Alt+Del screen; Vitrine says so with **VIT-0164** once per start in the audit log and on the settings overview.
+- The service backs up the previous values first, in `HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions\<SID>` (only SYSTEM and administrators can write there), then sets the values. It restores them after unlocking, when Vitrine ends or crashes, at sign-out, when the service stops and when Windows shuts down. The backup survives a restart: after a power failure while locked, the service cleans up when that user signs in again. A value that is already `1` or set by a computer policy (`HKLM`) is never touched, and a value someone changed during the lock stays as it is. Without the service, Vitrine keeps its backup in `%LocalAppData%\Vitrine\sas-backup.json` and restores the four values of this list after unlocking, on exit, at the next start after a crash, or through the watchdog.
 - **Restart or sign-out while locked** (since 2026-10-21): when Windows asks whether the session may end, a locked Vitrine **refuses** and keeps the lock (audit event `SessionEndRefused`). Windows then lists Vitrine among the apps that prevent the restart; *Restart anyway* ends the session, *Cancel* returns to the locked workstation. Before, Vitrine cleaned up at the question already – if the restart was then cancelled because another program blocked it, the workstation was open for up to 20 s. Forced restarts (`shutdown /r /f`, updates after their deadline) end Vitrine as before; so do Vitrine's own actions after failed attempts (`FailureAction` sign-out and shut-down are forced since 2026-10-21). Vitrine cleans up only when Windows confirms the end of the session (`WM_ENDSESSION` after the query, while Windows is shutting down) – not when the Restart Manager closes single apps for an update, and not for a message sent by another program. An unattended, non-forced restart of a locked workstation therefore waits until someone chooses *Restart anyway* or unlocks.
-- If the user may not write these values (e.g. locked by Group Policy), Vitrine skips the step.
 - Can be switched off with `Security.RestrictCtrlAltDel`.
 
 ## Win+L and other ways Windows locks
@@ -47,7 +51,8 @@ exactly what Vitrine is meant to avoid.
 
 **While locked** (with `Security.RestrictCtrlAltDel`, default on) Vitrine sets the user policy
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System\DisableLockWorkstation = 1`. Win+L then does nothing, and
-*Lock* disappears from the Ctrl+Alt+Del screen. On unlock the value is removed again.
+*Lock* disappears from the Ctrl+Alt+Del screen. On unlock the value is removed again. As with the values above, the
+service writes it; without the service a standard user cannot, and Win+L keeps showing the Windows lock screen (VIT-0162).
 
 **`Lock.ReplaceWinL`** (default off): while Vitrine runs, the value stays set also when unlocked, and Win+L locks with
 Vitrine (trigger `win-l`). For this Vitrine installs a **keyboard-only low-level hook** that runs while the setting is on,
@@ -57,7 +62,8 @@ re-installed every 5 seconds like the input blocker. Without the setting, Win+L 
 
 **Previous state and policies.**
 
-- Vitrine remembers that it set the value in `HKCU\Software\ICT-Baden\Vitrine\State`, value
+- The service keeps the previous value with its other backups ([above](#ctrlaltdel)). Without the service, Vitrine
+  remembers that it set the value in `HKCU\Software\ICT-Baden\Vitrine\State`, value
   `DisableLockWorkstationBefore` (the previous value, `-1` = not set). Only with this marker, and only while the value is
   still `1`, does Vitrine remove its value (or write the previous value back). If the marker cannot be written, Vitrine
   does not set the value (VIT-0162) – Win+L then keeps locking Windows, which is safe.
@@ -67,12 +73,15 @@ re-installed every 5 seconds like the input blocker. Without the setting, Win+L 
   administrator wants locking, and Win+L shows the Windows lock screen during a Vitrine lock as before.
 - A Group Policy refresh during the lock may change the value; Vitrine then leaves the changed value when unlocking.
 
-**Fallbacks that lock Windows.** `LockWorkStation()` does **not** lock while `DisableLockWorkstation = 1` is set. Vitrine
+**Fallbacks that lock Windows.** `LockWorkStation()` does **not** lock while `DisableLockWorkstation = 1` is set. **While
+the service holds the value, every fallback therefore disconnects the session** instead of locking Windows (VIT-0161 with
+`set by HKCU`): Vitrine cannot remove a value of the service. Programs keep running and coming back needs the Windows
+password, as after a lock; a Remote Desktop connection ends. Vitrine
 uses it as a safety net in several places: the watchdog (Vitrine ended while locked), `FailureAction = LockWorkstation`,
 an elevated window that keeps the foreground, a second `Vitrine.exe --lock` that cannot hand over to the running one.
 Each of them now goes through one routine that
 
-1. removes Vitrine's **own** value first (only with the marker, see above),
+1. removes Vitrine's **own** value first (only with the marker, so only without the service),
 2. calls `LockWorkStation()` – unless a value Vitrine does not own (`HKLM` or `HKCU = 1`) still disables it,
 3. checks for up to 3 seconds that the session is really locked (`LockWorkStation()` only starts the lock), and
 4. otherwise **disconnects the session** (`WTSDisconnectSession`, like `tsdiscon`): Windows shows the sign-in screen,
@@ -85,8 +94,8 @@ disconnects locked sessions, which works whatever `DisableLockWorkstation` says.
 
 **Crash and exit.** On exit and on sign-out Vitrine removes its value (also with `Lock.ReplaceWinL`). After a crash it is
 removed at the next start, by the watchdog (locked or not), or – with the service – by the service: it runs as SYSTEM and
-removes the value in the user's hive (`HKU\<SID>`, only with Vitrine's marker) right after the disconnect and before it
-starts Vitrine again. If none of these runs (Vitrine uninstalled while locked, service and watchdog off), Win+L stays off
+removes its own value and one with Vitrine's marker in the user's hive (`HKU\<SID>`) right after the disconnect and before
+it starts Vitrine again. If none of these runs (Vitrine uninstalled while locked, service and watchdog off), Win+L stays off
 for that user until Vitrine starts once more or the two values are deleted.
 
 **Other ways Windows locks during a Vitrine lock.** Windows shows its own lock screen above Vitrine in these cases; Vitrine
@@ -123,11 +132,11 @@ again. Limits:
   volatile registry key that disappears when Windows restarts. After an uninstall nothing restarts Vitrine – signing in
   with the Windows password opens the session. With `SERVICE=0` the lock is open during the update; distribute updates
   outside locked sessions.
-- **Uninstalling while a session is locked** ends Vitrine without unlocking. The [Ctrl+Alt+Del](#ctrlaltdel)
-  restrictions of that user (Task Manager, Sign out, Change password, `DisableLockWorkstation`) stay set, because no part of Vitrine runs any
-  more to restore them. Uninstall outside locked sessions; otherwise delete the values listed in
-  [Data and privacy](data-and-privacy.md#the-service) for that user, or install and start Vitrine once more (it cleans up
-  at start).
+- **Uninstalling while a session is locked** ends Vitrine without unlocking. The service restores the
+  [Ctrl+Alt+Del](#ctrlaltdel) values when it stops, before it is removed. They stay set only for a user whose profile was
+  not loaded at that moment (Windows was switched off while locked, and the user has not signed in since): uninstall
+  outside locked sessions; otherwise delete the values listed in [Data and privacy](data-and-privacy.md#registry) for that
+  user, or install Vitrine once more – the service cleans up when the user signs in.
 - Disconnecting a session in RDP ends the remote connection; the session keeps running.
 
 ## Separate lock desktop
@@ -221,7 +230,7 @@ Without the service (single exe, `SERVICE=0`, or the service stopped) Vitrine la
 | **Scripts** | run in the context of the signed-in user via `cmd.exe`; event values in `%VITRINE_*%` are cleaned of cmd special characters. |
 | **Light/dark switch** | When Windows switches between light and dark while Vitrine runs, some colours may stay in the old scheme until the windows are reopened or Vitrine restarts (seen when drawing screenshots, not checked on a real desktop). |
 | **Schedule** | triggers only within the first minute; missed times are not caught up. |
-| **Win+L** | Does nothing while Vitrine is locked (with `Security.RestrictCtrlAltDel`); with `Lock.ReplaceWinL` it locks with Vitrine. Fallbacks that lock Windows remove Vitrine's value first and disconnect the session if Windows still does not lock. Other ways Windows locks (inactivity, dynamic lock, lid) still show the Windows lock screen. [Details](#winl-and-other-ways-windows-locks) |
+| **Win+L** | Does nothing while Vitrine is locked (with `Security.RestrictCtrlAltDel`); with `Lock.ReplaceWinL` it locks with Vitrine. Needs the service, as for Ctrl+Alt+Del. Fallbacks that should lock Windows disconnect the session while the service switches Win+L off. Other ways Windows locks (inactivity, dynamic lock, lid) still show the Windows lock screen. [Details](#winl-and-other-ways-windows-locks) |
 | **Separate lock desktop** | `Lock.Mode = Desktop`: programs run hidden (preview only, not live); Hello, Windows sign-in dialog and Microsoft sign-in switch back to the Windows desktop for the sign-in; same-user processes can still open the desktop. [Details](#separate-lock-desktop) |
 | **Shortcut only** | `Unlock.Trigger = HotkeyOnly` needs a shortcut that can be pressed. With an empty or unreadable `Lock.Hotkey`, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>, any key or click opens the dialog (since 1.0.1; before, unlocking was impossible). |
 | **Code signing** | Program and MSI are not signed yet; SmartScreen may warn ([Installation](installation.md)). |
@@ -236,7 +245,7 @@ Still open (see [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt)):
 
 ## Test status
 
-Version 1.0.1 is **not tested on real devices**. All logic outside Windows APIs is covered by unit tests (`tests/Vitrine.Tests`, also on Linux). Still open – see the checklist in [Installation](installation.md): Entra ID sign-in with MFA and Conditional Access (with the new window rule during external sign-in), Windows Hello, Remote Desktop, multiple monitors with different scaling, MSI on a clean machine and as upgrade from a 1.0.0 build, Ctrl+Alt+Del restrictions and the watchdog after killing Vitrine, Group Policy with the new ADMX and the legacy path, the device-configuration permission check on an existing installation, and security keys (`fido`, since 0.5.0: WebAuthn calls, the Windows security dialog during the lock, S4U logon against a domain controller, offline groups – the checks themselves are unit-tested).
+Version 1.0.1 is **not tested on real devices**. All logic outside Windows APIs is covered by unit tests (`tests/Vitrine.Tests`, also on Linux). Still open – see the checklist in [Installation](installation.md): Entra ID sign-in with MFA and Conditional Access (with the new window rule during external sign-in), Windows Hello, Remote Desktop, multiple monitors with different scaling, MSI on a clean machine and as upgrade from a 1.0.0 build, Ctrl+Alt+Del restrictions set by the service (new in 1.0.1) and the watchdog after killing Vitrine, Group Policy with the new ADMX and the legacy path, the device-configuration permission check on an existing installation, and security keys (`fido`, since 0.5.0: WebAuthn calls, the Windows security dialog during the lock, S4U logon against a domain controller, offline groups – the checks themselves are unit-tested).
 
 ## Independent review (2026-10-19)
 

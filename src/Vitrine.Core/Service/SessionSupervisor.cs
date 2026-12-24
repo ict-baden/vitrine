@@ -25,6 +25,15 @@ public enum AgentMessage
     /// <see cref="SessionSupervisor.LogoffWindow"/>.
     /// </summary>
     Logoff,
+    /// <summary>
+    /// „restrict“ / „norestrict“: In dieser Sitzung gilt <c>Security.RestrictCtrlAltDel</c> bzw. nicht. Die App sagt es dem
+    /// Dienst, weil nur sie die Richtlinien des Benutzers kennt. Folgen hat es nur für fünf feste Werte in dessen Profil.
+    /// </summary>
+    Restrict,
+    NoRestrict,
+    /// <summary>„replacewinl“ / „noreplacewinl“: ebenso <c>Lock.ReplaceWinL</c>.</summary>
+    ReplaceWinL,
+    NoReplaceWinL,
 }
 
 /// <summary>
@@ -58,6 +67,10 @@ public static class ServiceProtocol
         "beat" => AgentMessage.Beat,
         "exit" => AgentMessage.Exit,
         "logoff" => AgentMessage.Logoff,
+        "restrict" => AgentMessage.Restrict,
+        "norestrict" => AgentMessage.NoRestrict,
+        "replacewinl" => AgentMessage.ReplaceWinL,
+        "noreplacewinl" => AgentMessage.NoReplaceWinL,
         _ => null,
     };
 
@@ -81,10 +94,16 @@ public enum SupervisorActionKind
     /// (und LockWorkStation) in dieser Sitzung nichts, bis Vitrine wieder läuft. Die neu gestartete App setzt ihn wieder.
     /// </summary>
     RevertWinLock,
+    /// <summary>Strg+Alt+Entf und/oder Win+L in dieser Sitzung einschränken (<see cref="SupervisorAction.Restrictions"/>).</summary>
+    ApplyRestrictions,
+    /// <summary>Diese Einschränkungen aufheben: entsperrt, App weg oder abgemeldet.</summary>
+    RevertRestrictions,
 }
 
 /// <param name="Event">Eintrag fürs Protokoll (mit <paramref name="Detail"/>), null = keiner.</param>
-public sealed record SupervisorAction(SupervisorActionKind Kind, int SessionId, bool Relock = false, AuditEventType? Event = null, string? Detail = null);
+/// <param name="Restrictions">Nur <see cref="SupervisorActionKind.ApplyRestrictions"/>: was gelten soll.</param>
+public sealed record SupervisorAction(SupervisorActionKind Kind, int SessionId, bool Relock = false, AuditEventType? Event = null, string? Detail = null,
+    SessionRestrictions Restrictions = SessionRestrictions.None);
 
 /// <summary>
 /// Entscheidungen des Dienstes „ICT-Baden Vitrine“ für jede Sitzung, ohne Windows-Aufrufe (getestet unter Linux).
@@ -168,6 +187,10 @@ public sealed class SessionSupervisor
         public TimeSpan EndingAt;
         /// <summary>App nach angekündigter Abmeldung verschwunden: Kommt bis dahin + <see cref="LogoffWindow"/> keine Abmeldung, gilt es als Verlust.</summary>
         public TimeSpan? LostWhileEnding;
+        /// <summary>Einstellungen der verbundenen App (Security.RestrictCtrlAltDel, Lock.ReplaceWinL).</summary>
+        public bool Restrict, ReplaceWinL;
+        /// <summary>Was der Dienst zuletzt setzen sollte.</summary>
+        public SessionRestrictions Restrictions;
     }
 
     private readonly Dictionary<int, State> _sessions = new();
@@ -204,8 +227,10 @@ public sealed class SessionSupervisor
         return [Start(session, s, now, relock: s.Locked)];
     }
 
-    /// <summary>Benutzer hat sich abgemeldet: Sitzung vergessen.</summary>
-    public void SessionEnded(int session) => _sessions.Remove(session);
+    /// <summary>Benutzer hat sich abgemeldet: Sitzung vergessen, Einschränkungen aufheben.</summary>
+    public List<SupervisorAction> SessionEnded(int session) =>
+        _sessions.Remove(session, out var s) && s.Restrictions != SessionRestrictions.None
+            ? [new(SupervisorActionKind.RevertRestrictions, session)] : [];
 
     /// <summary>
     /// Abgleich mit den Sitzungen, die Windows noch kennt (jede Minute): Sitzungen ohne Abmeldemeldung verschwinden sonst nie –
@@ -229,6 +254,8 @@ public sealed class SessionSupervisor
         if (_shuttingDown) return false;
         var s = Get(session);
         if (s.AgentPid is { } existing && existing != pid) return false;
+        // Neue App: Sie meldet ihre Einstellungen gleich nach „hello“
+        if (s.AgentPid is null) s.Restrict = s.ReplaceWinL = false;
         s.AgentPid = pid;
         s.StartPending = false;
         s.RestartAt = null;
@@ -265,8 +292,31 @@ public sealed class SessionSupervisor
                 s.Ending = true;
                 s.EndingAt = now;
                 break;
+            case AgentMessage.Restrict or AgentMessage.NoRestrict:
+                s.Restrict = message == AgentMessage.Restrict;
+                break;
+            case AgentMessage.ReplaceWinL or AgentMessage.NoReplaceWinL:
+                s.ReplaceWinL = message == AgentMessage.ReplaceWinL;
+                break;
         }
-        return [];
+        return Actions(Restrictions(session, s));
+    }
+
+    /// <summary>
+    /// Einschränkungen, wenn sie sich ändern: gesperrt Strg+Alt+Entf und Win+L, mit Lock.ReplaceWinL Win+L auch entsperrt. Ohne
+    /// App keine – dann schützt das Trennen der Sitzung, und die neu gestartete App meldet sich.
+    /// </summary>
+    private static SupervisorAction? Restrictions(int session, State s)
+    {
+        var wanted = SessionRestrictions.None;
+        if (s.AgentPid is not null)
+        {
+            if (s.Locked && s.Restrict) wanted |= SessionRestrictions.CtrlAltDel | SessionRestrictions.WinL;
+            if (s.ReplaceWinL) wanted |= SessionRestrictions.WinL;
+        }
+        if (wanted == s.Restrictions) return null;
+        s.Restrictions = wanted;
+        return new(wanted == SessionRestrictions.None ? SupervisorActionKind.RevertRestrictions : SupervisorActionKind.ApplyRestrictions, session, Restrictions: wanted);
     }
 
     /// <summary>Die App der Sitzung ist weg (Verbindung zu, Prozess beendet).</summary>
@@ -279,7 +329,8 @@ public sealed class SessionSupervisor
         if (s.Ending && now - s.EndingAt <= LogoffWindow)
         {
             s.LostWhileEnding = now;
-            return [new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentStopped, Detail: "sign-out announced")];
+            // Jetzt, nicht erst mit der Abmeldung: Dann kann das Profil schon entladen sein
+            return Actions(new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentStopped, Detail: "sign-out announced"), Restrictions(session, s));
         }
         s.Ending = false;
         return Lost(session, s, now, "");
@@ -292,15 +343,16 @@ public sealed class SessionSupervisor
         // Win+L-Wert der verschwundenen App entfernen – nach dem Trennen (das zuerst schützt), vor dem Neustart (der ihn
         // bei Bedarf wieder setzt)
         var revert = new SupervisorAction(SupervisorActionKind.RevertWinLock, session);
+        var restrictions = Restrictions(session, s);
 
         if (s.Locked)
         {
             // Gesperrt verschwunden: Sitzung sofort trennen, dann gesperrt neu starten
             return Actions(new(SupervisorActionKind.DisconnectSession, session, Event: AuditEventType.AgentLost, Detail: "locked" + suffix),
-                revert, Schedule(session, s, now, relock: true));
+                revert, restrictions, Schedule(session, s, now, relock: true));
         }
-        if (s.ExitAuthorized) return [new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentStopped), revert];
-        return Actions(new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentLost, Detail: "unlocked" + suffix), revert,
+        if (s.ExitAuthorized) return Actions(new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentStopped), revert, restrictions);
+        return Actions(new(SupervisorActionKind.Audit, session, Event: AuditEventType.AgentLost, Detail: "unlocked" + suffix), revert, restrictions,
             Schedule(session, s, now, relock: false));
     }
 

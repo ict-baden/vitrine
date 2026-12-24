@@ -316,6 +316,92 @@ public sealed class SessionSupervisorTests
         Assert.Empty(_s.SessionStarted(4, T0 + TimeSpan.FromMinutes(5)));
     }
 
+    // ---------------- Strg+Alt+Entf und Win+L (setzt der Dienst, 2026-12-23) ----------------
+
+    private const SessionRestrictions Both = SessionRestrictions.CtrlAltDel | SessionRestrictions.WinL;
+
+    private SupervisorAction? Restriction(AgentMessage message, double at, int pid = 100) => Assert.Single(
+        new[] { _s.Message(2, pid, message, T0 + Sec(at)).SingleOrDefault() });
+
+    [Fact]
+    public void Gesperrt_schraenkt_der_Dienst_Strg_Alt_Entf_ein_und_hebt_es_beim_Entsperren_auf()
+    {
+        Running();
+        Assert.Null(Restriction(AgentMessage.Restrict, 1));
+        var on = Restriction(AgentMessage.Locked, 2)!;
+        Assert.Equal((SupervisorActionKind.ApplyRestrictions, 2, Both), (on.Kind, on.SessionId, on.Restrictions));
+        Assert.Null(Restriction(AgentMessage.Beat, 3));
+        Assert.Null(Restriction(AgentMessage.Locked, 4));
+        Assert.Equal(SupervisorActionKind.RevertRestrictions, Restriction(AgentMessage.Unlocked, 5)!.Kind);
+    }
+
+    [Fact]
+    public void Ohne_die_Einstellung_schraenkt_der_Dienst_nichts_ein()
+    {
+        // Auch so mit einer App vor 1.0.1, die ihre Einstellungen nicht meldet
+        Running();
+        Assert.Null(Restriction(AgentMessage.Locked, 1));
+        Assert.Null(Restriction(AgentMessage.Unlocked, 2));
+        Assert.Equal([SupervisorActionKind.Audit, SupervisorActionKind.RevertWinLock, SupervisorActionKind.StartAgent], Kinds(_s.AgentLost(2, 100, T0 + Sec(3))));
+        Assert.Empty(_s.SessionEnded(2));
+    }
+
+    [Fact]
+    public void Einstellung_waehrend_der_Sperre_geaendert()
+    {
+        Running(locked: true); // beim Verbinden meldet die App erst den Zustand, dann die Einstellungen
+        Assert.Equal(Both, Restriction(AgentMessage.Restrict, 1)!.Restrictions);
+        Assert.Equal(SupervisorActionKind.RevertRestrictions, Restriction(AgentMessage.NoRestrict, 2)!.Kind);
+    }
+
+    [Fact]
+    public void ReplaceWinL_haelt_Win_L_auch_entsperrt_abgeschaltet()
+    {
+        Running();
+        Assert.Equal(SessionRestrictions.WinL, Restriction(AgentMessage.ReplaceWinL, 1)!.Restrictions);
+        Restriction(AgentMessage.Restrict, 2);
+        Assert.Equal(Both, Restriction(AgentMessage.Locked, 3)!.Restrictions);
+        var unlocked = Restriction(AgentMessage.Unlocked, 4)!;
+        Assert.Equal((SupervisorActionKind.ApplyRestrictions, SessionRestrictions.WinL), (unlocked.Kind, unlocked.Restrictions));
+        Assert.Equal(SupervisorActionKind.RevertRestrictions, Restriction(AgentMessage.NoReplaceWinL, 5)!.Kind);
+    }
+
+    [Fact]
+    public void Verlust_der_App_hebt_die_Einschraenkungen_nach_dem_Trennen_auf()
+    {
+        Running(locked: true);
+        _s.Message(2, 100, AgentMessage.Restrict, T0);
+        var a = _s.AgentLost(2, 100, T0 + Sec(10));
+        Assert.Equal([SupervisorActionKind.DisconnectSession, SupervisorActionKind.RevertWinLock, SupervisorActionKind.RevertRestrictions, SupervisorActionKind.StartAgent], Kinds(a));
+
+        // Die neue App muss ihre Einstellungen selbst melden
+        Assert.True(_s.AgentConnected(2, 101, T0 + Sec(11)));
+        Assert.Null(Restriction(AgentMessage.Locked, 12, pid: 101));
+        Assert.Equal(Both, Restriction(AgentMessage.Restrict, 13, pid: 101)!.Restrictions);
+    }
+
+    [Fact]
+    public void Bestaetigtes_Beenden_und_Abmelden_heben_die_Einschraenkungen_auf()
+    {
+        Running();
+        _s.Message(2, 100, AgentMessage.ReplaceWinL, T0);
+        _s.Message(2, 100, AgentMessage.Exit, T0 + Sec(1));
+        Assert.Equal([SupervisorActionKind.Audit, SupervisorActionKind.RevertWinLock, SupervisorActionKind.RevertRestrictions], Kinds(_s.AgentLost(2, 100, T0 + Sec(2))));
+
+        // Angekündigte Abmeldung: gleich, nicht erst nach dem Zeitfenster – dann ist das Profil womöglich entladen
+        Running(3, 200, locked: true);
+        _s.Message(3, 200, AgentMessage.Restrict, T0);
+        _s.Message(3, 200, AgentMessage.Logoff, T0 + Sec(1));
+        Assert.Equal([SupervisorActionKind.Audit, SupervisorActionKind.RevertRestrictions], Kinds(_s.AgentLost(3, 200, T0 + Sec(2))));
+        Assert.Empty(_s.SessionEnded(3));
+
+        // Abgemeldet, ohne dass das Ende der App vorher auffiel
+        Running(4, 300, locked: true);
+        _s.Message(4, 300, AgentMessage.Restrict, T0);
+        var ended = Assert.Single(_s.SessionEnded(4));
+        Assert.Equal((SupervisorActionKind.RevertRestrictions, 4), (ended.Kind, ended.SessionId));
+    }
+
     // ---------------- Wiederverbinden, Neustart des Dienstes ----------------
 
     [Fact]
@@ -511,6 +597,10 @@ public sealed class SessionSupervisorTests
     [InlineData("beat", AgentMessage.Beat)]
     [InlineData("exit", AgentMessage.Exit)]
     [InlineData("logoff", AgentMessage.Logoff)]
+    [InlineData("restrict", AgentMessage.Restrict)]
+    [InlineData("norestrict", AgentMessage.NoRestrict)]
+    [InlineData("replacewinl", AgentMessage.ReplaceWinL)]
+    [InlineData("noreplacewinl", AgentMessage.NoReplaceWinL)]
     public void Nachrichten(string line, AgentMessage expected)
     {
         Assert.Equal(expected, ServiceProtocol.Parse(line));

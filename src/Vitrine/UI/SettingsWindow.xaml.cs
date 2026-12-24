@@ -411,6 +411,9 @@ public partial class SettingsWindow : Window, IThemedWindow
         // Sicherheitsschlüssel: Windows-Sicherheitsdialog bekäme während der Sperre keine Eingaben (VIT-0423)
         foreach (var w in Core.Fido.FidoWarnings.For(cfg))
             AddNotice("\uE88E", Loc.T("Notice_ConfigErrorTitle"), w.Message, () => NavSecurity.IsChecked = true);
+        // Bei der letzten Sperre waren Task-Manager, Abmelden … im Strg+Alt+Entf-Bildschirm nicht ausgeblendet (VIT-0164)
+        if (cfg.Security.RestrictCtrlAltDel && _lock.MissingRestrictions is { Count: > 0 } missing)
+            AddNotice("\uE7BA", Loc.T("Notice_RestrictionsTitle"), CoreText.Error(ErrorCodes.RestrictionsNotSet, string.Join(", ", missing)), () => NavSecurity.IsChecked = true);
         foreach (var w in EntraIdProvider.Warnings(cfg.Entra))
             AddNotice("\uE77B", Loc.T("Notice_ConfigErrorTitle"), w.Message, () => NavEntra.IsChecked = true);
         // Niemand darf die Einstellungen ändern (VIT-0430)

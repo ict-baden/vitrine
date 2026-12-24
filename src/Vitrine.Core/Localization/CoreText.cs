@@ -117,6 +117,8 @@ public static class ErrorCodes
     public const string FallbackLockDisconnected = "VIT-0161";
     public const string WinLNotDisabled = "VIT-0162";
     public const string WinLMachinePolicy = "VIT-0163";
+    /// <summary>Strg+Alt+Entf-Einschränkungen nicht gesetzt (ohne Dienst bei normalen Benutzern immer): Protokoll und Übersicht.</summary>
+    public const string RestrictionsNotSet = "VIT-0164";
 
     // ---- Eigener Sperr-Desktop (Lock.Mode = Desktop) und Fluchterkennung; nur Protokoll ----
     /// <summary>Sperr-Desktop konnte nicht angelegt werden – diese Sperre läuft mit Abdeckungen.</summary>

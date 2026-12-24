@@ -5,6 +5,7 @@ using Vitrine.Core.About;
 using Vitrine.Core.Audit;
 using Vitrine.Core.Config;
 using Vitrine.Core.Lock;
+using Vitrine.Core.Service;
 
 namespace Vitrine.Platform;
 
@@ -64,6 +65,13 @@ public sealed class RegistryUserPolicyStore : IUserPolicyStore
         _prefix = string.IsNullOrEmpty(subKey) ? "" : subKey + "\\";
     }
 
+    /// <summary>Hive eines Benutzers unter HKU (nur im Dienst); null, wenn sein Profil gerade nicht geladen ist.</summary>
+    public static RegistryUserPolicyStore? ForUser(string sid)
+    {
+        using var hive = Registry.Users.OpenSubKey(sid);
+        return hive is null ? null : new RegistryUserPolicyStore(Registry.Users, sid);
+    }
+
     public int? Get(string key, string value)
     {
         using var k = _root.OpenSubKey(_prefix + key);
@@ -90,6 +98,45 @@ public sealed class RegistryMachinePolicyReader : IMachinePolicyReader
     {
         using var k = Registry.LocalMachine.OpenSubKey(key);
         return k?.GetValue(value) is int i ? i : null;
+    }
+}
+
+/// <summary>
+/// Sicherung der Einschränkungen unter HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions\&lt;SID&gt; (nur im Dienst). Rechte von
+/// HKLM\SOFTWARE: Benutzer lesen, schreiben nur SYSTEM und Administratoren. Leere Schlüssel verschwinden wieder.
+/// </summary>
+public sealed class RegistryRestrictionBackup : IRestrictionBackup
+{
+    private static string Path(string sid) => $"{AppPaths.RestrictionsKey}\\{sid}";
+
+    public IReadOnlyCollection<string> Users()
+    {
+        using var k = Registry.LocalMachine.OpenSubKey(AppPaths.RestrictionsKey);
+        return k?.GetSubKeyNames() ?? [];
+    }
+
+    public int? Get(string sid, string value)
+    {
+        using var k = Registry.LocalMachine.OpenSubKey(Path(sid));
+        return k?.GetValue(value) is int i ? i : null;
+    }
+
+    public void Set(string sid, string value, int previous)
+    {
+        using var k = Registry.LocalMachine.CreateSubKey(Path(sid), writable: true);
+        k.SetValue(value, previous, RegistryValueKind.DWord);
+    }
+
+    public void Delete(string sid, string value)
+    {
+        using (var k = Registry.LocalMachine.OpenSubKey(Path(sid), writable: true))
+        {
+            if (k is null) return;
+            k.DeleteValue(value, throwOnMissingValue: false);
+            if (k.ValueCount > 0) return;
+        }
+        Registry.LocalMachine.DeleteSubKey(Path(sid), throwOnMissingSubKey: false);
+        if (Users().Count == 0) Registry.LocalMachine.DeleteSubKey(AppPaths.RestrictionsKey, throwOnMissingSubKey: false);
     }
 }
 

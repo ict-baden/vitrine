@@ -146,10 +146,12 @@ public partial class App : Application
         var link = ServiceLink.TryConnect();
         if (link != ServiceLinkResult.Connected) Watchdog.Start(cfg.Security);
         ReportServiceLink(link);
+        _lock.ServiceLinkChanged();
         ServiceLink.Lost += () => Dispatcher.BeginInvoke(() =>
         {
             Watchdog.Start(_store.Current.Security);
             Watchdog.Signal(_lock.Status == LockStatus.Locked);
+            _lock.ServiceLinkChanged();
         });
         // Erneut verbinden ohne den UI-Thread zu blockieren (Connect wartet bis zu 500 ms auf die Pipe)
         _serviceRetry = new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background, (_, _) =>
@@ -159,7 +161,9 @@ public partial class App : Application
             Task.Run(ServiceLink.TryConnect).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _serviceConnecting = false;
-                if (t.IsCompletedSuccessfully) ReportServiceLink(t.Result);
+                if (!t.IsCompletedSuccessfully) return;
+                ReportServiceLink(t.Result);
+                if (t.Result == ServiceLinkResult.Connected) _lock.ServiceLinkChanged();
             }), TaskScheduler.Default);
         }, Dispatcher);
         _serviceRetry.Start();

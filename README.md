@@ -99,7 +99,7 @@ Vitrine is an open-source alternative for organisations that use commercial tran
   </tr>
   <tr>
     <td valign="top"><b>Service and watchdog</b><br>If Vitrine ends or hangs while locked, the service disconnects the session and restarts Vitrine locked; without the service a watchdog locks Windows</td>
-    <td valign="top"><b>Ctrl + Alt + Del restricted</b><br>Task Manager, Sign out, Change a password, the power button and Lock are hidden while locked</td>
+    <td valign="top"><b>Ctrl + Alt + Del restricted</b><br>Task Manager, Sign out, Change a password, the power button and Lock are hidden while locked (set by the service)</td>
   </tr>
   <tr>
     <td valign="top"><b>Managed centrally</b><br>ADMX/ADML (English and German) with 76 policies for Group Policy and Intune; values set by policy are locked in the settings</td>
@@ -202,7 +202,7 @@ All switches, the screen saver mode and examples for scheduled tasks: **[Command
 ## Limits, honestly
 
 - **Not yet tested on real devices (1.0.1).** Vitrine is built and unit-tested in GitHub Actions, but has not yet been tested end to end on real devices – Entra ID with MFA, Windows Hello, Remote Desktop, multiple monitors and the MSI on a clean machine are still open. See the [checklist](docs/installation.md#tested-so-far--still-to-test-on-real-devices).
-- **Ctrl + Alt + Del cannot be intercepted** by any application. Vitrine only hides Task Manager, Sign out, Change a password, the power button and *Lock* there (and switches off <kbd>Win</kbd>+<kbd>L</kbd> while locked); *Switch user* remains.
+- **Ctrl + Alt + Del cannot be intercepted** by any application. Vitrine only hides Task Manager, Sign out, Change a password, the power button and *Lock* there (and switches off <kbd>Win</kbd>+<kbd>L</kbd> while locked); *Switch user* remains. This needs the service: Windows does not let standard users set these values, so without it (`SERVICE=0`, single exe) the entries stay visible (VIT-0164).
 - **Vitrine runs as a normal user process, supervised by a service.** Another process of the same user can end it; the service *ICT-Baden Vitrine* then disconnects the session if it was locked and starts Vitrine again. Without the service only the watchdog remains. Administrators can stop both.
 - **Transparent means visible.** Choose *Covered* for confidential content.
 - **The audit log is tamper-evident:** it makes changes visible but cannot prevent them. With the service, users cannot write it, but administrators can stop the service and use its key; without the service (`SERVICE=0`, single exe) anyone who can write the file can shorten it or recompute the chain – not Part 11 capable. The network copy and the forwarded event log are the second trail.

@@ -661,6 +661,9 @@
   <data name="Notice_PluginTitle" xml:space="preserve">
     <value>Plugin not loaded</value>
   </data>
+  <data name="Notice_RestrictionsTitle" xml:space="preserve">
+    <value>Ctrl + Alt + Del not restricted</value>
+  </data>
   <data name="Overlay_DateFormat" xml:space="preserve">
     <value>dddd, MMMM d</value>
   </data>
@@ -806,7 +809,7 @@
     <value>Restrict Ctrl + Alt + Del</value>
   </data>
   <data name="Sec_Sas_Desc" xml:space="preserve">
-    <value>Hides Task Manager, Sign out, Change a password and Lock there while locked; Win + L does nothing.</value>
+    <value>Hides Task Manager, Sign out, Change a password, the power button and Lock there while locked; Win + L does nothing. Needs the Vitrine service.</value>
   </data>
   <data name="Sec_SettingsAdmin" xml:space="preserve">
     <value>Settings for administrators only</value>

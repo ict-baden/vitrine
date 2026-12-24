@@ -662,6 +662,9 @@
   <data name="Notice_PluginTitle" xml:space="preserve">
     <value>Complemento no cargado</value>
   </data>
+  <data name="Notice_RestrictionsTitle" xml:space="preserve">
+    <value>Ctrl + Alt + Supr sin restringir</value>
+  </data>
   <data name="Overlay_DateFormat" xml:space="preserve">
     <value>dddd, d 'de' MMMM</value>
   </data>
@@ -807,7 +810,7 @@
     <value>Restringir Ctrl + Alt + Supr</value>
   </data>
   <data name="Sec_Sas_Desc" xml:space="preserve">
-    <value>Mientras está bloqueado, oculta allí Administrador de tareas, Cerrar sesión, Cambiar una contraseña y Bloquear; Win + L no hace nada.</value>
+    <value>Mientras está bloqueado, oculta allí Administrador de tareas, Cerrar sesión, Cambiar una contraseña, el botón de inicio/apagado y Bloquear; Win + L no hace nada. Requiere el servicio de Vitrine.</value>
   </data>
   <data name="Sec_SettingsAdmin" xml:space="preserve">
     <value>Configuración solo para administradores</value>

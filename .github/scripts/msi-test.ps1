@@ -302,9 +302,10 @@ Check ($winLockLeft.Count -eq 0) "Kein DisableLockWorkstation von Vitrine in gel
 # Bewusst behalten (docs/installation.md): Konfiguration und Protokolle
 Check (Test-Path $dataDir) 'Daten unter %ProgramData%\ICT-Baden\Vitrine bleiben erhalten'
 # Strg+Alt+Entf-Einschränkungen des angemeldeten Benutzers und Richtlinien: nichts zurückgelassen
-foreach ($v in @(('System', 'DisableTaskMgr'), ('System', 'DisableChangePassword'), ('Explorer', 'NoLogoff'))) {
+foreach ($v in @(('System', 'DisableTaskMgr'), ('System', 'DisableChangePassword'), ('System', 'DisableLockWorkstation'), ('Explorer', 'NoLogoff'), ('Explorer', 'NoClose'))) {
     Check ((Get-Value "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\$($v[0])" $v[1]) -ne 1) "Kein $($v[1]) zurückgelassen"
 }
+Check (-not (Test-Path 'HKLM:\SOFTWARE\ICT-Baden\Vitrine\Restrictions')) 'Keine Sicherung der Strg+Alt+Entf-Werte zurückgelassen'
 Check (-not (Test-Path 'HKLM:\SOFTWARE\Policies\ICT-Baden\Vitrine')) 'Keine Richtlinienwerte (HKLM) angelegt'
 
 # ---------- 6. Installation ohne Überwachung ----------

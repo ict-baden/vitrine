@@ -21,6 +21,10 @@ public interface IUserPolicyStore
 /// (Neu starten, Herunterfahren) ausblenden. „Sperren“
 /// bleibt – das führt nur zum Windows-Sperrbildschirm. Vorherige Werte werden in einer Datei gesichert und nach dem
 /// Entsperren (oder nach einem Absturz beim nächsten Start bzw. durch den Wächter) zurückgeschrieben.
+///
+/// <para>Diese Klasse ist der Weg ohne Dienst. Er gelingt nur, wenn Vitrine mit Adminrechten läuft: Normale Benutzer dürfen
+/// die Schlüssel nur lesen. Mit Dienst setzt er die Werte (<see cref="Service.ServiceRestrictions"/>), und die App sieht nur
+/// nach, ob sie gelten (<see cref="NotInEffect"/>).</para>
 /// </summary>
 public sealed class SasRestrictions
 {
@@ -35,18 +39,23 @@ public sealed class SasRestrictions
     };
 
     private readonly IUserPolicyStore _store;
+    private readonly IMachinePolicyReader? _machine;
     private readonly string _backupFile;
 
-    public SasRestrictions(IUserPolicyStore store, string? backupFile = null)
+    /// <param name="machine">Computerrichtlinien: Steht dort ein Wert, zählt er und nicht der des Benutzers (<see cref="NotInEffect"/>).</param>
+    public SasRestrictions(IUserPolicyStore store, string? backupFile = null, IMachinePolicyReader? machine = null)
     {
         _store = store;
+        _machine = machine;
         _backupFile = backupFile ?? Path.Combine(AppPaths.UserDir, "sas-backup.json");
     }
 
     /// <summary>Sind die Einschränkungen gerade gesetzt (Sicherung vorhanden)?</summary>
     public bool IsApplied => File.Exists(_backupFile);
 
-    public void Apply()
+    /// <summary>Werte sichern und setzen.</summary>
+    /// <returns>Namen der Werte, die danach nicht gelten (kein Schreibrecht).</returns>
+    public IReadOnlyList<string> Apply()
     {
         // Gibt es die Sicherung schon (Absturz, oder vom Benutzer selbst angelegt), bleibt sie – die Werte werden trotzdem
         // gesetzt, sonst ließe eine angelegte Datei die Einschränkungen einfach ausfallen.
@@ -85,9 +94,17 @@ public sealed class SasRestrictions
         foreach (var (key, value) in Values)
         {
             try { _store.Set(key, value, 1); }
-            catch { /* kein Schreibrecht (z. B. per GPO gesperrt) – dann eben nicht */ }
+            catch { /* kein Schreibrecht: Normalfall bei Benutzern ohne Adminrechte; steht im Ergebnis */ }
         }
+        return NotInEffect();
     }
+
+    /// <summary>
+    /// Werte, die gerade nicht gelten. Eine Computerrichtlinie zählt nicht dazu, auch nicht mit 0: Dann hat der Administrator so
+    /// entschieden.
+    /// </summary>
+    public IReadOnlyList<string> NotInEffect() =>
+        [.. Values.Where(v => SafeGet(v.key, v.value) != 1 && SafeMachine(v.key, v.value) is null).Select(v => v.value)];
 
     public void Restore()
     {
@@ -101,6 +118,9 @@ public sealed class SasRestrictions
             // Nur die bekannten Werte anfassen – nie, was sonst in der Sicherungsdatei steht.
             int? old = null;
             bool known = backup is not null && backup.TryGetValue($"{key}|{value}", out old);
+            // War vorher schon 1: nicht unser Wert. Hat ihn inzwischen jemand entfernt (der Dienst nach einem Wechsel mitten in
+            // der Sperre, eine Richtlinie), bliebe er sonst für immer stehen
+            if (known && old == 1) continue;
             try
             {
                 if (known && old is not null) _store.Set(key, value, old.Value);
@@ -122,6 +142,12 @@ public sealed class SasRestrictions
     private int? SafeGet(string key, string value)
     {
         try { return _store.Get(key, value); }
+        catch { return null; }
+    }
+
+    private int? SafeMachine(string key, string value)
+    {
+        try { return _machine?.Get(key, value); }
         catch { return null; }
     }
 }

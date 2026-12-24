@@ -28,6 +28,13 @@ public static class AppPaths
     public const string ServiceStateKey = ProductKey + @"\ServiceState";
 
     /// <summary>
+    /// Vorherige Werte der Strg+Alt+Entf- und Win+L-Einschränkungen, je Benutzer ein Unterschlüssel mit seiner SID
+    /// (<see cref="Service.ServiceRestrictions"/>). Schreibt nur der Dienst (SYSTEM); übersteht einen Neustart, damit er nach
+    /// einem harten Ausschalten bei der nächsten Anmeldung aufräumen kann.
+    /// </summary>
+    public const string RestrictionsKey = ProductKey + @"\Restrictions";
+
+    /// <summary>
     /// Zustand pro Benutzer unter HKCU\Software\ICT-Baden\Vitrine\State: Merkwert für DisableLockWorkstation
     /// (<see cref="Lock.LockWorkstationPolicy"/>). In der Registry statt in einer Datei, damit der Dienst (SYSTEM) ihn über
     /// HKU\&lt;SID&gt; findet.

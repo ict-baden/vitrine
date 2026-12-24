@@ -161,7 +161,7 @@ MSI and script set the permissions of the data folders as protected, that is wit
 
 With the service, only the service writes the audit log and signs every entry ([Audit log › Signed audit log](audit-log.md#signed-audit-log-format-3)); it sets the read-only permissions again at every start, also for folders created by earlier builds or by `install.ps1`. It also creates `HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` (anchors and public keys; only SYSTEM may write) and a CNG machine key for SYSTEM; both are kept on uninstallation, like the logs. When the service stops writing the log (`SERVICE=0`, key not loadable), it restores the append permissions below. A folder set with `Audit.Directory` is used by the service only if users cannot change it or its parent folder (VIT-0323 otherwise).
 
-**Win+L after uninstallation.** While locked (and with `Lock.ReplaceWinL`), Vitrine sets `DisableLockWorkstation` for the user and removes it when it ends. If Vitrine crashed, the service removes it when it notices, and when the service stops (also before uninstallation) it removes it in all loaded user profiles without a running Vitrine. A profile that is not loaded at that moment (user signed out after a crash) keeps the value until that user signs in to Vitrine again – after an uninstallation, remove `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System\DisableLockWorkstation` for such users where `HKCU\Software\ICT-Baden\Vitrine\State` has the value `DisableLockWorkstationBefore` (for example with a sign-in script). A network copy (`Audit.NetworkDirectory`) is then written by the computer account, not by the user.
+**Ctrl+Alt+Del and Win+L after uninstallation.** While locked (Win+L with `Lock.ReplaceWinL` also unlocked), the service sets `DisableTaskMgr`, `DisableChangePassword`, `NoLogoff`, `NoClose` and `DisableLockWorkstation` for the user. It restores them when it stops, also before uninstallation, in all loaded user profiles. A profile that is not loaded at that moment (Windows was switched off while locked, and the user has not signed in since) keeps the values until that user signs in on a computer with the service – after an uninstallation, remove them for the users whose SID is still listed under `HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions`. Values that Vitrine set itself without the service (only possible with administrator rights) are recognised by `HKCU\Software\ICT-Baden\Vitrine\State\DisableLockWorkstationBefore`. A network copy (`Audit.NetworkDirectory`) is then written by the computer account, not by the user.
 
 Without the service, *OWNER RIGHTS* with read access only makes sure that the creator of a log file can neither change its permissions nor delete it. Users get *Create files* on the folder only and *Append data* (not *Write data*) on the files, so they can neither overwrite nor shorten a log file – but they can append lines with a valid hash (not Part 11 capable). Administrators can change anything in both cases; that is why the log is only tamper-evident – the copy on a network share and the Windows event log serve as independent records ([Audit log](audit-log.md#what-the-log-does-and-does-not-prove)).
 
@@ -263,6 +263,9 @@ From this version the MSI and `install.ps1` install the Windows service **ICT-Ba
 - starts Vitrine in every session at sign-in (also for sessions that are already signed in when it starts, and after
   reconnecting), as the signed-in user (`Vitrine.exe --agent`),
 - receives the lock state and a heartbeat from it through `\\.\pipe\ICT-Baden.Vitrine.Service`,
+- **restricts the Ctrl+Alt+Del screen and Win+L** for the session user while locked (since 1.0.1) and restores the
+  previous values afterwards – Windows does not let standard users set these values
+  ([Limitations](limitations.md#ctrlaltdel)),
 - restarts Vitrine at once if it ends while unlocked (crash, Task Manager). Repeated crashes are slowed down
   (1 s, 5 s, 15 s, 30 s, 1 min, then every 5 min), and after five failed starts in a row only every twelfth is logged.
   If the session is reconnected during such a wait, Vitrine starts at once – locked, if it was locked,
@@ -362,7 +365,8 @@ Vitrine is built and its unit tests run under Windows in GitHub Actions; the scr
 - [ ] Multiple monitors with different scaling: the overlays cover each monitor exactly; plugging a monitor in or out while locked
 - [ ] Covered areas: drawing on two monitors with different scaling, the areas cover exactly the drawn rectangles while locked; *Only selected programs*: the program's window stays visible when moved, a window on top of it stays covered
 - [ ] While locked, clicks and keys do not arrive; Win key, Alt+Tab, Alt+Esc, Alt+F4, Ctrl+Esc and the menu key have no effect
-- [ ] Ctrl+Alt+Del while locked: Task Manager, Sign out and Change a password are hidden, and back after unlocking; after a crash the three values are restored at the next start
+- [ ] Ctrl+Alt+Del while locked, as a **standard user** with the service: Task Manager, Sign out, Change a password, the power button and *Lock* are hidden and Win+L does nothing; everything is back after unlocking – also in the Start menu –, after ending Vitrine in Task Manager and after switching the computer off while locked (at the next sign-in)
+- [ ] The same without the service (`SERVICE=0`): the entries stay visible, VIT-0164 on the overview and in the audit log
 - [ ] Watchdog after a crash: end Vitrine in Task Manager (as administrator, while locked) → Windows locks, also after deleting `%LocalAppData%\Vitrine\locked`
 - [ ] VIT-0012: a `config.json` copied by a standard user is ignored; saving as administrator secures it
 

@@ -90,6 +90,23 @@ public sealed class LockWorkstationPolicyTests
     }
 
     [Fact]
+    public void Vom_Dienst_gesetzter_Wert_gilt_und_fuehrt_im_Rueckfall_zum_Trennen()
+    {
+        // Der Dienst legt keinen Merkwert im Profil an; die App nimmt den Wert deshalb nicht zurück und sperrt nicht ins Leere
+        var p = Policy();
+        Assert.Equal(WinLockStatus.Failed, p.Check());
+        _user.Values[(Key, Value)] = 1;
+        Assert.Equal(WinLockStatus.Applied, p.Check());
+        var plan = p.BeforeFallbackLock();
+        Assert.Equal((FallbackLockMethod.DisconnectSession, false, "HKCU"), (plan.Method, plan.RevertedOwnValue, plan.BlockedBy));
+        Assert.Equal(1, Current);
+        Assert.Empty(_user.Writes);
+
+        _machine.Values[(Key, Value)] = 0;
+        Assert.Equal(WinLockStatus.MachinePolicy, p.Check());
+    }
+
+    [Fact]
     public void Vor_dem_Rueckfall_wird_der_eigene_Wert_entfernt_und_dann_gesperrt()
     {
         // Wichtigster Punkt des Issues: LockWorkStation() tut nichts, solange DisableLockWorkstation = 1 ist

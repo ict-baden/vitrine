@@ -168,6 +168,16 @@ public sealed class LockWorkstationPolicy
         lock (_gate) return ApplyLocked();
     }
 
+    /// <summary>
+    /// Nur nachsehen, ob Win+L abgeschaltet ist – wenn der Dienst den Wert setzt (<see cref="Service.ServiceRestrictions"/>). Er
+    /// legt keinen Merkwert an; für einen Rückfall (<see cref="BeforeFallbackLock"/>) ist es deshalb ein fremder Wert, und statt
+    /// zu sperren, wird die Sitzung getrennt.
+    /// </summary>
+    public WinLockStatus Check() =>
+        SafeGet(_machine, Key, Value) is not null ? WinLockStatus.MachinePolicy
+        : SafeGet(_user, Key, Value) == 1 ? WinLockStatus.Applied
+        : WinLockStatus.Failed;
+
     private WinLockStatus ApplyLocked()
     {
         if (_reasons.Count == 0) return WinLockStatus.Off;

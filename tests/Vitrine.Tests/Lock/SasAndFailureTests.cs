@@ -148,11 +148,48 @@ public sealed class SasRestrictionsTests : IDisposable
     }
 
     [Fact]
+    public void Ohne_Schreibrecht_nennt_Apply_alle_vier_Werte()
+    {
+        // Prüfung vom 2026-12-23: Benutzer dürfen die Schlüssel nur lesen; Vitrine verschluckte das ohne Meldung
+        _store.ThrowOnSet = true;
+        Assert.Equal(["DisableTaskMgr", "DisableChangePassword", "NoLogoff", "NoClose"], Sas().Apply());
+        _store.ThrowOnSet = false;
+        Assert.Empty(Sas().Apply());
+    }
+
+    [Fact]
+    public void Was_der_Dienst_oder_eine_Richtlinie_gesetzt_hat_fehlt_nicht()
+    {
+        _store.Values[(System, "DisableTaskMgr")] = 1;  // vom Dienst
+        _store.Values[(Explorer, "NoClose")] = 0;       // Benutzer: gilt nicht
+        var machine = new FakeMachine { [(Explorer, "NoLogoff")] = 0 }; // Computerrichtlinie, auch mit 0 eine Entscheidung
+        Assert.Equal(["DisableChangePassword", "NoClose"], new SasRestrictions(_store, _dir.File("sas-backup.json"), machine).NotInEffect());
+        Assert.Empty(_store.Writes);
+    }
+
+    [Fact]
+    public void Schon_gesetzter_Wert_kommt_nicht_zurueck_wenn_ihn_sein_Besitzer_inzwischen_entfernt_hat()
+    {
+        // Dienst mitten in der Sperre beendet: Die App springt ein, solange seine Werte noch stehen, dann räumt er auf
+        _store.Values[(System, "DisableTaskMgr")] = 1;
+        var sas = Sas();
+        sas.Apply();
+        _store.Values.Remove((System, "DisableTaskMgr"));
+        sas.Restore();
+        Assert.Empty(_store.Values);
+    }
+
+    [Fact]
     public void Ohne_Sicherung_wird_nichts_angefasst()
     {
         _store.Values[(System, "DisableTaskMgr")] = 1; // von der IT per GPO gesetzt
         Sas().Restore();
         Assert.Equal(1, _store.Values[(System, "DisableTaskMgr")]);
+    }
+
+    private sealed class FakeMachine : Dictionary<(string key, string value), int>, IMachinePolicyReader
+    {
+        public int? Get(string key, string value) => TryGetValue((key, value), out var v) ? v : null;
     }
 
     private sealed class FakeStore : IUserPolicyStore

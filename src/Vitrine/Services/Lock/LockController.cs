@@ -28,10 +28,15 @@ public sealed class LockController : IDisposable
     private readonly AuditLog _audit;
     private readonly Dispatcher _ui;
     private readonly InputBlocker _blocker = new();
-    private readonly SasRestrictions _sas = new(new RegistryUserPolicyStore());
+    // Strg+Alt+Entf und Win+L setzt der Dienst, solange die App mit ihm verbunden ist (ServiceLink.Restrictions). Diese beiden
+    // sind der Weg ohne ihn; ohne Adminrechte misslingt er (VIT-0162, VIT-0164)
+    private readonly SasRestrictions _sas = new(new RegistryUserPolicyStore(), machine: new RegistryMachinePolicyReader());
     // Win+L abschalten (während der Sperre, mit Lock.ReplaceWinL dauerhaft). Vor jedem LockWorkStation-Rückfall entfernen.
     private readonly LockWorkstationPolicy _winLock = WorkstationLocker.CreatePolicy();
-    private bool _winLockFailureLogged, _winLockMachineLogged;
+    private bool _winLockFailureLogged, _winLockMachineLogged, _restrictionsLogged, _sasApplied;
+    // Erst wenn feststeht, ob es einen Dienst gibt, setzt die App selbst etwas
+    private bool _serviceKnown;
+    private readonly DispatcherTimer _restrictionCheck;
     private readonly List<OverlayWindow> _overlays = new();
     private readonly DispatcherTimer _topmostTimer;
     private UnlockWindow? _prompt;
@@ -78,6 +83,9 @@ public sealed class LockController : IDisposable
         _guardTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(250) };
         _guardTimer.Tick += (_, _) => GuardDesktop();
         _guardTimer.Start();
+        // So viel Zeit hat der Dienst, die Einschränkungen zu setzen, bevor die App nachsieht
+        _restrictionCheck = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromSeconds(5) };
+        _restrictionCheck.Tick += (_, _) => CheckRestrictions();
 
         SystemEvents.DisplaySettingsChanged += (_, _) => _ui.BeginInvoke(() =>
         {
@@ -155,8 +163,77 @@ public sealed class LockController : IDisposable
         var hk = Hotkey.Parse(cfg.Lock.Hotkey);
         _blocker.SetHotkey(hk.Modifiers, hk.VirtualKey);
         _audit.Update(cfg.Audit);
-        if (cfg.Lock.ReplaceWinL) ReportWinLock(_winLock.Hold(WinLockReason.ReplaceWinL));
-        else _winLock.Release(WinLockReason.ReplaceWinL);
+        ServiceLink.Restrictions(cfg.Security.RestrictCtrlAltDel, cfg.Lock.ReplaceWinL);
+        if (_serviceKnown) UpdateRestrictions();
+    }
+
+    /// <summary>
+    /// Verbindung zum Dienst beim Start geklärt, später zustande gekommen oder abgebrochen: Wer die Einschränkungen setzt, kann
+    /// gewechselt haben.
+    /// </summary>
+    public void ServiceLinkChanged()
+    {
+        _serviceKnown = true;
+        UpdateRestrictions();
+    }
+
+    /// <summary>Strg+Alt+Entf-Werte, die bei der letzten Sperre nicht galten (VIT-0164, für die Übersicht); leer = alles gesetzt.</summary>
+    public IReadOnlyList<string> MissingRestrictions { get; private set; } = [];
+
+    /// <summary>
+    /// Strg+Alt+Entf und Win+L auf den Stand von Sperre und Einstellungen bringen. Mit Dienst setzt er die Werte, die App sieht
+    /// nach fünf Sekunden nach. Was die App selbst gesetzt hat, nimmt sie immer selbst zurück; der Dienst lässt es stehen.
+    /// </summary>
+    private void UpdateRestrictions()
+    {
+        bool restrict = Status == LockStatus.Locked && Cfg.Security.RestrictCtrlAltDel;
+        if (!restrict)
+        {
+            // Nicht einfach immer: Die Sicherung kann zu einer anderen, gesperrten Sitzung desselben Benutzers gehören
+            if (_sasApplied) _sas.Restore();
+            _sasApplied = false;
+            _winLock.Release(WinLockReason.Lock);
+        }
+        if (!Cfg.Lock.ReplaceWinL) _winLock.Release(WinLockReason.ReplaceWinL);
+        _restrictionCheck.Stop();
+        if (ServiceLink.Connected)
+        {
+            _restrictionCheck.Start();
+            return;
+        }
+        if (restrict)
+        {
+            _sasApplied = true;
+            try { ReportRestrictions(_sas.Apply()); }
+            catch (Exception ex) { Log(AuditEventType.Error, detail: $"Ctrl+Alt+Del restrictions: {ex.Message}"); }
+        }
+        // Win+L und „Sperren“ im Strg+Alt+Entf-Menü: führten zum Windows-Sperrbildschirm, der den Arbeitsplatz verdeckt
+        try
+        {
+            if (restrict) ReportWinLock(_winLock.Hold(WinLockReason.Lock));
+            if (Cfg.Lock.ReplaceWinL) ReportWinLock(_winLock.Hold(WinLockReason.ReplaceWinL));
+        }
+        catch (Exception ex) { Log(AuditEventType.Error, detail: $"{ErrorCodes.WinLNotDisabled} {ex.Message}"); }
+    }
+
+    /// <summary>Hat der Dienst die Werte gesetzt? Sonst dieselben Meldungen wie ohne ihn.</summary>
+    private void CheckRestrictions()
+    {
+        _restrictionCheck.Stop();
+        if (!ServiceLink.Connected) return;
+        bool restrict = Status == LockStatus.Locked && Cfg.Security.RestrictCtrlAltDel;
+        if (restrict) ReportRestrictions(_sas.NotInEffect());
+        if (restrict || Cfg.Lock.ReplaceWinL) ReportWinLock(_winLock.Check());
+    }
+
+    /// <summary>Nicht gesetzte Strg+Alt+Entf-Werte: in die Übersicht und einmal je Programmlauf ins Protokoll (VIT-0164).</summary>
+    private void ReportRestrictions(IReadOnlyList<string> missing)
+    {
+        MissingRestrictions = missing;
+        if (missing.Count == 0 || _restrictionsLogged) return;
+        _restrictionsLogged = true;
+        Log(AuditEventType.Error, detail: $"{ErrorCodes.RestrictionsNotSet} Ctrl+Alt+Del restrictions not set: {string.Join(", ", missing)}" +
+            (ServiceLink.Connected ? "" : "; not connected to the service"));
     }
 
     /// <summary>Probleme beim Abschalten von Win+L je einmal protokollieren (VIT-0162, VIT-0163).</summary>
@@ -228,14 +305,7 @@ public sealed class LockController : IDisposable
         // Tastatureingaben sonst weiter dorthin (UIPI, LockShield)
         HoldShield();
 
-        if (Cfg.Security.RestrictCtrlAltDel)
-        {
-            try { _sas.Apply(); }
-            catch (Exception ex) { Log(AuditEventType.Error, detail: $"Ctrl+Alt+Del restrictions: {ex.Message}"); }
-            // Win+L und „Sperren“ im Strg+Alt+Entf-Menü: führten zum Windows-Sperrbildschirm, der den Arbeitsplatz verdeckt
-            try { ReportWinLock(_winLock.Hold(WinLockReason.Lock)); }
-            catch (Exception ex) { Log(AuditEventType.Error, detail: $"{ErrorCodes.WinLNotDisabled} {ex.Message}"); }
-        }
+        UpdateRestrictions();
         if (Cfg.Lock.KeepAwake)
             Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_DISPLAY_REQUIRED | Native.ES_SYSTEM_REQUIRED);
         if (Cfg.Appearance.HideCursor) CursorHider.Hide();
@@ -258,8 +328,11 @@ public sealed class LockController : IDisposable
         _overlays.Clear();
 
         CursorHider.Show();
+        // Nur, was die App selbst gesetzt hat; der Dienst nimmt seine Werte mit „unlocked“ zurück (ServiceLink.Signal). Mit
+        // Lock.ReplaceWinL bleibt Win+L abgeschaltet, sonst sperrt es wieder Windows
+        _restrictionCheck.Stop();
         _sas.Restore();
-        // Mit Lock.ReplaceWinL bleibt der Wert, sonst sperrt Win+L wieder Windows
+        _sasApplied = false;
         _winLock.Release(WinLockReason.Lock);
         Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
         LockState.Set(false);
@@ -1153,6 +1226,7 @@ public sealed class LockController : IDisposable
     public void Dispose()
     {
         _guardTimer.Stop();
+        _restrictionCheck.Stop();
         // Nie auf dem Sperr-Desktop zurücklassen, wenn die App endet
         DisengageDesktop();
         _host?.Dispose();

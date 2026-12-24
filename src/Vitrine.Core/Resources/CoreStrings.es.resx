@@ -143,6 +143,9 @@
   <data name="Error_VIT0163" xml:space="preserve">
     <value>DisableLockWorkstation está establecido por una directiva de equipo; Vitrine no lo modifica.</value>
   </data>
+  <data name="Error_VIT0164" xml:space="preserve">
+    <value>No se pudo restringir la pantalla Ctrl+Alt+Supr durante el bloqueo ({0}). Es posible que allí estén disponibles el Administrador de tareas, Cerrar sesión, Cambiar una contraseña y el botón de inicio/apagado. Windows solo permite que establezcan estos valores el servicio de Vitrine o un administrador.</value>
+  </data>
   <data name="Pin_DisplayName" xml:space="preserve">
     <value>Contraseña de desbloqueo</value>
   </data>

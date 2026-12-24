@@ -22,6 +22,8 @@ public sealed class VitrineService : ServiceBase
     private readonly CancellationTokenSource _stop = new();
     private readonly string _exe = Environment.ProcessPath!;
     private readonly ReportLimiter _rejections = new(AuditServer.ReportInterval);
+    /// <summary>Strg+Alt+Entf und Win+L der Sitzungsbenutzer (nur unter <see cref="_gate"/>).</summary>
+    private readonly ServiceRestrictions _restrictions = new(RegistryUserPolicyStore.ForUser, new RegistryMachinePolicyReader(), new RegistryRestrictionBackup());
     /// <summary>Einziger Schreibweg des Dienstes ins Protokoll (signiert, sonst Format 2).</summary>
     private ServiceAuditLog? _log;
     private ConfigStore? _store;
@@ -61,6 +63,7 @@ public sealed class VitrineService : ServiceBase
         {
             HandBackAuditLog();
             Log(AuditEventType.ServiceStarted, $"Version {AppInfo.Version}, supervision off");
+            CleanUpRestrictions();
             return;
         }
         // Zuerst das Protokoll: Auch die folgenden Einträge des Dienstes sind dann signiert
@@ -68,6 +71,8 @@ public sealed class VitrineService : ServiceBase
         Log(AuditEventType.ServiceStarted, $"Version {AppInfo.Version}" +
             (locked.Count > 0 ? $", locked before the service stopped: session {ServiceState.Format(locked)}" : ""));
         _supervising = true;
+        // Reste des vorigen Laufs (Absturz, hartes Ausschalten); Benutzer ohne geladenes Profil bei ihrer Anmeldung
+        CleanUpRestrictions();
 
         _ = Task.Run(() => AcceptLoop(_stop.Token));
         // Gesperrt waren: Vitrine startet dort gesperrt – sonst bekäme, wer die getrennte Sitzung mit dem Windows-Kennwort
@@ -101,7 +106,11 @@ public sealed class VitrineService : ServiceBase
             if (SessionApi.ExistingSessions() is { } existing)
                 lock (_gate)
                     foreach (var gone in _supervisor.ForgetVanished(existing))
+                    {
                         Log(AuditEventType.AgentStopped, $"Session {gone}: no longer exists, no longer supervised");
+                        Restrict(() => _restrictions.Revert(gone));
+                    }
+            CleanUpRestrictions();
             // Einstellungen (Protokollordner, Entra) neu lesen: Der Dienst prüft Signaturen mit ihnen
             _store?.Load();
             if (_log?.Signed is null) return;
@@ -323,6 +332,8 @@ public sealed class VitrineService : ServiceBase
                 Log(AuditEventType.SessionDisconnected, $"Session {session}: service stopping{(ok ? "" : " (failed)")}");
             }
         }
+        // Strg+Alt+Entf und Win+L wieder freigeben: Ohne Dienst nähme sie niemand zurück. Die gesperrten Sitzungen sind getrennt
+        lock (_gate) Restrict(_restrictions.RevertAll);
         // Auch ohne Überwachung: Reste einer abgestürzten App (Win+L abgeschaltet) nicht über die Deinstallation hinaus stehen lassen
         RevertOrphanedWinLocks();
         Log(AuditEventType.ServiceStopped);
@@ -336,6 +347,7 @@ public sealed class VitrineService : ServiceBase
         lock (_gate) _supervisor.ShuttingDown();
         _stop.Cancel();
         _tick?.Dispose();
+        lock (_gate) Restrict(_restrictions.RevertAll);
         Log(AuditEventType.ServiceStopped, "Windows shutdown");
         AuditLog.FlushNetworkCopies(TimeSpan.FromSeconds(2));
     }
@@ -366,9 +378,10 @@ public sealed class VitrineService : ServiceBase
             {
                 case SessionChangeReason.SessionLogon or SessionChangeReason.ConsoleConnect or SessionChangeReason.RemoteConnect:
                     Execute(_supervisor.SessionStarted(change.SessionId, Now));
+                    CleanUpRestrictions();
                     break;
                 case SessionChangeReason.SessionLogoff:
-                    _supervisor.SessionEnded(change.SessionId);
+                    Execute(_supervisor.SessionEnded(change.SessionId));
                     break;
             }
         }
@@ -499,6 +512,35 @@ public sealed class VitrineService : ServiceBase
         catch (Exception ex) { Log(AuditEventType.Error, $"DisableLockWorkstation clean-up: {Describe(ex)}"); }
     }
 
+    /// <summary>
+    /// Einschränkungen im Profil des Sitzungsbenutzers setzen (<see cref="ServiceRestrictions"/>). Gelingt es nicht, steht der
+    /// Grund hier im Protokoll (je Sitzung höchstens alle zehn Minuten); die App meldet VIT-0164 zusätzlich in ihrer Übersicht.
+    /// </summary>
+    private void ApplyRestrictions(int session, SessionRestrictions wanted) => Restrict(() =>
+    {
+        // Letzte Nachricht einer App, während der Dienst endet: nicht mehr setzen, was OnStop gerade aufgehoben hat
+        if (_stop.IsCancellationRequested) return;
+        IReadOnlyList<string> failed = SessionApi.UserSid(session) is { } sid ? _restrictions.Apply(session, sid, wanted) : ["user unknown"];
+        if (failed.Count > 0 && _rejections.ShouldReport($"restrictions|{session}"))
+            Log(AuditEventType.Error, $"{Core.Localization.ErrorCodes.RestrictionsNotSet} session {session}: Ctrl+Alt+Del restrictions not set: {string.Join(", ", failed)}");
+    });
+
+    private void CleanUpRestrictions()
+    {
+        lock (_gate)
+            Restrict(() =>
+            {
+                foreach (var sid in _restrictions.CleanUp()) Log(AuditEventType.AgentStopped, $"{sid}: Ctrl+Alt+Del restrictions of an earlier lock removed");
+            });
+    }
+
+    /// <summary>Breit abfangen: läuft auch auf dem Timer-Thread und beim Beenden, eine Ausnahme dort beendete den Dienst.</summary>
+    private void Restrict(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { Log(AuditEventType.Error, $"Ctrl+Alt+Del restrictions: {Describe(ex)}"); }
+    }
+
     private void Execute(List<SupervisorAction> actions)
     {
         foreach (var a in actions)
@@ -516,6 +558,12 @@ public sealed class VitrineService : ServiceBase
                     break;
                 case SupervisorActionKind.RevertWinLock:
                     RevertWinLock(a.SessionId);
+                    break;
+                case SupervisorActionKind.ApplyRestrictions:
+                    ApplyRestrictions(a.SessionId, a.Restrictions);
+                    break;
+                case SupervisorActionKind.RevertRestrictions:
+                    Restrict(() => _restrictions.Revert(a.SessionId));
                     break;
                 case SupervisorActionKind.KillAgent when _supervisor.AgentPid(a.SessionId) is { } pid:
                     try { using var p = System.Diagnostics.Process.GetProcessById(pid); p.Kill(); }

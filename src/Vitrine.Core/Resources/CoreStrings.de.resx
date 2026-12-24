@@ -142,6 +142,9 @@
   <data name="Error_VIT0163" xml:space="preserve">
     <value>DisableLockWorkstation ist per Computerrichtlinie gesetzt; Vitrine ändert den Wert nicht.</value>
   </data>
+  <data name="Error_VIT0164" xml:space="preserve">
+    <value>Der Strg+Alt+Entf-Bildschirm ließ sich während der Sperre nicht einschränken ({0}). Task-Manager, Abmelden, Kennwort ändern und Ein/Aus sind dort womöglich erreichbar. Windows lässt diese Werte nur vom Vitrine-Dienst oder von einem Administrator setzen.</value>
+  </data>
   <data name="Pin_DisplayName" xml:space="preserve">
     <value>Entsperr-Kennwort</value>
   </data>

@@ -37,7 +37,7 @@ What Vitrine stores where, which personal data is in it, which connections are m
 | Security keys | `%ProgramData%\ICT-Baden\Vitrine\fido-credentials.json` | only with the method `fido`: for every registered key the public key, credential ID, model (AAGUID), attestation certificate subject, signature counter, label and reason; the person's account name, SID and UPN; who registered or revoked it, when and why; time of last use; and per person the group SIDs read last (for sign-in without a domain controller). No PINs or private keys. Written only by the service, readable only by SYSTEM and administrators (in the settings: only registrars, configuration administrators and auditors see the list) ([Security keys](security-keys.md#where-the-keys-are-stored)) | you (revoked keys stay in the file as a record); uninstalling leaves it |
 | Security keys in Active Directory | `CN=SecurityKeys,CN=Vitrine,CN=Program Data,<domain>` (with `Fido.Store = ActiveDirectory`); local copy `%ProgramData%\ICT-Baden\Vitrine\fido-directory-cache.json`, counters in `HKLM\SOFTWARE\ICT-Baden\Vitrine\FidoCounters` | the same data per key as the file above, except the signature counter and the last use (kept per computer); readable by the computers of the domain (by default *Domain Computers*) and the registrars ([Security keys › Active Directory](security-keys.md#active-directory)) | you; delete the objects in Active Directory to remove them; the local copy and counters stay until uninstalled or deleted |
 | Language choice | `%LocalAppData%\Vitrine\preferences.json` | the language chosen in the About window | you |
-| Ctrl+Alt+Del backup | `%LocalAppData%\Vitrine\sas-backup.json` | the previous values of three Windows policy values while the workstation is locked ([Registry](#registry)) | Vitrine, when unlocking or at the next start |
+| Ctrl+Alt+Del backup, only without the service | `%LocalAppData%\Vitrine\sas-backup.json` | the previous values of four Windows policy values while the workstation is locked ([Registry](#registry)) | Vitrine, when unlocking or at the next start |
 | Lock marker | `%LocalAppData%\Vitrine\locked` | UTC time the lock started; fallback for the watchdog – Vitrine reports the lock state to the watchdog through its standard input | Vitrine, when unlocking or at the next start |
 | Audit log | `%ProgramData%\ICT-Baden\Vitrine\Logs\audit-YYYY-MM.jsonl`, or the folder in `Audit.Directory` | see [below](#personal-data-in-the-audit-log) | you – never deleted by Vitrine or by uninstalling |
 | Audit log, per-user fallback | `%LocalAppData%\Vitrine\Logs\` | as above, when the main folder cannot be written | you |
@@ -116,9 +116,10 @@ disappears while locked, disconnects that session (Windows sign-in screen). It o
 | `HKLM\SYSTEM\CurrentControlSet\Services\ICT-Baden.Vitrine` | registration of the service (`"…\Vitrine.exe" --service`, LocalSystem, automatic start, restart after failure) | MSI, `install.ps1` |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`, value `Vitrine` | autostart for all users without the service (`"…\Vitrine.exe" --autostart`) | MSI only with `SERVICE=0` (unless `AUTOSTART=0`), `install.ps1 -NoService` |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Vitrine` | autostart for one user ("Start with Windows"); removed by Vitrine when the service supervises it | Vitrine |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System`, values `DisableTaskMgr`, `DisableChangePassword`; `…\Policies\Explorer`, value `NoLogoff` | set to 1 while locked, previous values restored when unlocking | Vitrine (`Security.RestrictCtrlAltDel`) |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System`, value `DisableLockWorkstation` | set to 1 while locked (with `Lock.ReplaceWinL` while Vitrine runs) unless a policy already set it; removed or reset on unlock, exit, next start, by the watchdog or by the service (in `HKU\<SID>`) | Vitrine (`Security.RestrictCtrlAltDel`, `Lock.ReplaceWinL`) |
-| `HKCU\Software\ICT-Baden\Vitrine\State`, value `DisableLockWorkstationBefore` | previous `DisableLockWorkstation` (`-1` = not set) while Vitrine's value is set; deleted together with it | Vitrine |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System`, values `DisableTaskMgr`, `DisableChangePassword`; `…\Policies\Explorer`, values `NoLogoff`, `NoClose` | set to 1 while locked, previous values restored when unlocking | the service, in `HKU\<SID>` (`Security.RestrictCtrlAltDel`); without the service Vitrine tries it, which needs administrator rights |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System`, value `DisableLockWorkstation` | set to 1 while locked (with `Lock.ReplaceWinL` while Vitrine runs) unless a policy already set it; removed or reset on unlock, exit, next start, by the watchdog or by the service (in `HKU\<SID>`) | as above (`Security.RestrictCtrlAltDel`, `Lock.ReplaceWinL`) |
+| `HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions\<SID>` | previous values of the five values above (`-1` = not set), under the SID of the user, while the service has set them; survives a Windows restart, deleted when the values are restored | the service |
+| `HKCU\Software\ICT-Baden\Vitrine\State`, value `DisableLockWorkstationBefore` | previous `DisableLockWorkstation` (`-1` = not set) while a value set by Vitrine itself (without the service) is in place; deleted together with it | Vitrine |
 | `HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\ICT-Baden Vitrine` (old: `…\Application\Vitrine`) | event source registration | MSI, `install.ps1`, `Vitrine.exe --register-eventlog` |
 
 ## Network connections
@@ -177,9 +178,9 @@ not a network capture**:
 3. **Registry:** remove the policies by removing the Group Policy or Intune profile (keys
    `SOFTWARE\Policies\ICT-Baden\Vitrine` and `SOFTWARE\Policies\Vitrine` in HKLM and HKCU), the value `Vitrine` under
    `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for each user who switched on "Start with Windows", and
-   `HKLM\SOFTWARE\ICT-Baden\Vitrine` if it is still there. If Vitrine was removed while a workstation was locked, check
-   the three Ctrl+Alt+Del values listed under [Registry](#registry) for that user; Vitrine normally restores them at
-   the next start.
+   `HKLM\SOFTWARE\ICT-Baden\Vitrine` if it is still there. If `…\Vitrine\Restrictions` still has a subkey, the
+   Ctrl+Alt+Del values listed under [Registry](#registry) are still set for the user with that SID: remove them there
+   first (Vitrine normally restores them when the workstation is unlocked, at the latest when the user signs in again).
 4. **Event source** (as administrator, in PowerShell):
    `[Diagnostics.EventLog]::DeleteEventSource("ICT-Baden Vitrine")` and, on older installations, the same with `"Vitrine"`.
    This removes only the registration; entries already in the Application log stay until the log is overwritten or

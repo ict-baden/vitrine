@@ -143,6 +143,9 @@
   <data name="Error_VIT0163" xml:space="preserve">
     <value>DisableLockWorkstation 由计算机策略设置；Vitrine 不会更改它。</value>
   </data>
+  <data name="Error_VIT0164" xml:space="preserve">
+    <value>锁定期间无法限制 Ctrl+Alt+Del 界面（{0}）。“任务管理器”、“注销”、“更改密码”和电源按钮在该界面中可能仍可使用。Windows 只允许 Vitrine 服务或管理员设置这些值。</value>
+  </data>
   <data name="Pin_DisplayName" xml:space="preserve">
     <value>解锁密码</value>
   </data>

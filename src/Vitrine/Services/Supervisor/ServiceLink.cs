@@ -21,8 +21,9 @@ public enum ServiceLinkResult
 }
 
 /// <summary>
-/// Verbindung der Sitzungs-App zum Dienst „ICT-Baden Vitrine“: meldet Sperrzustand und Lebenszeichen. Gibt es keinen
-/// Dienst (oder bricht die Verbindung ab), übernimmt wie bisher der Wächterprozess (<see cref="Lock.Watchdog"/>).
+/// Verbindung der Sitzungs-App zum Dienst „ICT-Baden Vitrine“: meldet Sperrzustand, Lebenszeichen und ob der Dienst
+/// Strg+Alt+Entf und Win+L einschränken soll. Gibt es keinen Dienst (oder bricht die Verbindung ab), übernimmt wie bisher der
+/// Wächterprozess (<see cref="Lock.Watchdog"/>).
 /// <see cref="TryConnect"/> blockiert bis zu einer halben Sekunde und gehört deshalb nicht auf den UI-Thread (außer beim Start).
 /// Geschrieben wird in einem eigenen Thread: Liest der Dienst gerade nicht (beschäftigt oder hängend), hält das nie die
 /// Oberfläche an – auch nicht beim Sperren.
@@ -41,7 +42,7 @@ public static class ServiceLink
     private static Timer? _beat;
     private static DispatcherTimer? _uiAlive;
     private static long _uiTick = Environment.TickCount64;
-    private static volatile bool _locked;
+    private static volatile bool _locked, _restrict, _replaceWinL;
 
     /// <summary>Verbindung abgebrochen (Dienst beendet). Wird höchstens einmal je Verbindung ausgelöst, auf einem Hintergrund-Thread.</summary>
     public static event Action? Lost;
@@ -97,6 +98,9 @@ public static class ServiceLink
                 // Erste Meldungen vor allen anderen in die Warteschlange
                 connection.Queue.Add((AgentMessage.Hello, null));
                 connection.Queue.Add((_locked ? AgentMessage.Locked : AgentMessage.Unlocked, null));
+                // „Aus“ ist beim Dienst der Anfangszustand
+                if (_restrict) connection.Queue.Add((AgentMessage.Restrict, null));
+                if (_replaceWinL) connection.Queue.Add((AgentMessage.ReplaceWinL, null));
                 _beat?.Dispose();
                 _beat = new Timer(_ =>
                 {
@@ -124,6 +128,24 @@ public static class ServiceLink
     {
         _locked = locked;
         Send(locked ? AgentMessage.Locked : AgentMessage.Unlocked);
+    }
+
+    /// <summary>
+    /// Einstellungen melden, nach denen der Dienst Strg+Alt+Entf und Win+L einschränkt – jetzt und bei jedem Verbinden. Ältere
+    /// Dienste übergehen die Nachrichten.
+    /// </summary>
+    public static void Restrictions(bool restrictCtrlAltDel, bool replaceWinL)
+    {
+        if (_restrict != restrictCtrlAltDel)
+        {
+            _restrict = restrictCtrlAltDel;
+            Send(restrictCtrlAltDel ? AgentMessage.Restrict : AgentMessage.NoRestrict);
+        }
+        if (_replaceWinL != replaceWinL)
+        {
+            _replaceWinL = replaceWinL;
+            Send(replaceWinL ? AgentMessage.ReplaceWinL : AgentMessage.NoReplaceWinL);
+        }
     }
 
     /// <summary>

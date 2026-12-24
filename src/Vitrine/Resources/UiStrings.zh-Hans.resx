@@ -662,6 +662,9 @@
   <data name="Notice_PluginTitle" xml:space="preserve">
     <value>未加载插件</value>
   </data>
+  <data name="Notice_RestrictionsTitle" xml:space="preserve">
+    <value>Ctrl + Alt + Del 未受限制</value>
+  </data>
   <data name="Overlay_DateFormat" xml:space="preserve">
     <value>M月d日 dddd</value>
   </data>
@@ -807,7 +810,7 @@
     <value>限制 Ctrl + Alt + Del</value>
   </data>
   <data name="Sec_Sas_Desc" xml:space="preserve">
-    <value>锁定期间在该界面中隐藏“任务管理器”、“注销”、“更改密码”和“锁定”；Win + L 不起作用。</value>
+    <value>锁定期间在该界面中隐藏“任务管理器”、“注销”、“更改密码”、电源按钮和“锁定”；Win + L 不起作用。需要 Vitrine 服务。</value>
   </data>
   <data name="Sec_SettingsAdmin" xml:space="preserve">
     <value>仅管理员可更改设置</value>

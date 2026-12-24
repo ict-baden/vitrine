@@ -143,6 +143,9 @@
   <data name="Error_VIT0163" xml:space="preserve">
     <value>DisableLockWorkstation is set by a computer policy; Vitrine leaves it unchanged.</value>
   </data>
+  <data name="Error_VIT0164" xml:space="preserve">
+    <value>The Ctrl+Alt+Del screen could not be restricted while locked ({0}). Task Manager, Sign out, Change a password and the power button may be available there. Windows lets only the Vitrine service or an administrator set these values.</value>
+  </data>
   <data name="Pin_DisplayName" xml:space="preserve">
     <value>Unlock password</value>
   </data>
