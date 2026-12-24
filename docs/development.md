@@ -12,7 +12,7 @@
 - NuGet dependencies that ship: `Microsoft.Identity.Client` 4.84.1 (MSAL), `Microsoft.Identity.Client.Broker` 4.84.1 with `Microsoft.Identity.Client.NativeInterop` 0.20.4 (`msalruntime.dll`, Windows account broker), `Microsoft.Web.WebView2` 1.0.4402.50 (Microsoft sign-in window), `System.ServiceProcess.ServiceController` 10.0.16, `System.Formats.Cbor` 10.0.16 (security keys, in Vitrine.Core) and `System.DirectoryServices.Protocols` 10.0.16 (security keys in Active Directory). See [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).
 - **Never hand out packages built on your own machine.** The MSI and `Vitrine.exe` contain the .NET runtime that the installed SDK brings along; an SDK older than the current patch day embeds a runtime with known vulnerabilities. The CI always installs the newest .NET 10 SDK.
 - **The MSAL versions are pinned exactly** (`[4.84.1]`, `[0.20.4]`): NativeInterop 0.20.6 and later are under licence terms that forbid redistribution, and the broker package from 4.84.2 on requires them. Never raise these versions without checking the licence of the new NativeInterop package; Dependabot ignores them, and `.github/scripts/check-broker-licence.ps1` fails the build if the restored version, its licence expression or the hash of `msalruntime.dll` in the packages differs ([Entra ID](entra-id.md#windows-account-broker-wam-and-microsoft-licence-terms)).
-- The Windows account broker is in the default build (defines `WAM_BROKER`). `-p:WamBroker=false` builds without it: Entra ID then signs in through the browser and is not offered for unlocking.
+- The Windows account broker is in the default build (defines `WAM_BROKER`). `-p:WamBroker=false` builds without it: Entra ID then always uses Vitrine's own [sign-in window](entra-id.md#sign-in-window), which is the default anyway.
 
 ## Build and test
 
@@ -39,13 +39,17 @@ src/Vitrine.Core           Platform-neutral logic (net10.0):
   Audit/                   Audit log with SHA-256 hash chain
   Auth/                    Unlock rules, Entra claim checks, shared unlock password (PBKDF2)
   Config/                  Configuration model, layering with policies, noticing changes, schedule, user preferences
+  Fido/                    Security keys registered for Vitrine: store, checks, Active Directory
+  Governance/              Authorization report, log report, reasons, responsible person, configuration changes
   Integration/             Command line, named-pipe protocol, bounded line reader
   Localization/            Language selection, CoreStrings access, error codes VIT-xxxx
   Lock/                    Ctrl+Alt+Del restrictions with backup, failed-attempt rules, trigger identifiers
+  Service/                 Decisions of the service: supervision, signed audit log, Ctrl+Alt+Del restrictions
   Resources/               CoreStrings*.resx (en, de, es, fr, zh-Hans)
 src/Vitrine                WPF app (Windows):
   Services/                Input blocker (low-level hooks), lock controller, triggers, watchdog, sign-in
-                           providers (Entra/MSAL, Windows password, Windows Hello), pipe server, Win32 interop
+                           providers (Entra/MSAL, Windows, Windows Hello, security keys), pipe server, Win32
+                           interop, the Windows service (Supervisor/)
   Platform/                Registry policy source, HKCU store, event log
   UI/                      Overlay, unlock/signature dialog, settings, tray flyout, About window, screenshots
   Resources/               UiStrings*.resx (en, de, es, fr, zh-Hans)
@@ -75,7 +79,7 @@ dotnet publish src/Vitrine/Vitrine.csproj -c Release -r win-x64 -p:PublishSingle
 dotnet build installer/Vitrine.Installer.wixproj -c Release "-p:PublishDir=$PWD/out/self-contained/" -p:ProductVersion=$v
 ```
 
-Every `dotnet publish` with a runtime identifier (`-r win-x64`) is ReadyToRun (precompiled, see `Vitrine.csproj`; not composite, and without the Windows SDK projection, which only Windows Hello uses); `dotnet build` and `dotnet run` stay plain IL. `Program.Main` starts the service (`--service`) and the watchdog (`--watchdog <pid>`) without WPF; everything else goes through `App`. Startup and idle measurements are in issue #18 and the CHANGELOG entry for it.
+Every `dotnet publish` with a runtime identifier (`-r win-x64`) is ReadyToRun (precompiled, see `Vitrine.csproj`; not composite, and without the Windows SDK projection, which only Windows Hello uses); `dotnet build` and `dotnet run` stay plain IL. `Program.Main` starts the service (`--service`) and the watchdog (`--watchdog <pid>`) without WPF; everything else goes through `App`. Startup and idle measurements are in the [CHANGELOG](../CHANGELOG.md) under 0.2.0.
 
 The publish output contains `Vitrine.exe`, `msalruntime.dll` (not in the single file with `IncludeNativeLibrariesForSelfExtract`, where it is bundled and extracted at start like the WPF native files), `LICENSE`, `THIRD-PARTY-NOTICES.txt` and `policy\` (ADMX/ADML). The MSI takes everything from the publish folder, creates the data folders with permissions, registers the event source and installs the service (or, with `SERVICE=0`, the autostart). The CI installs, upgrades and uninstalls the MSI on a fresh Windows runner before any release (`.github/scripts/msi-test.ps1`). `Manufacturer` comes from `Company` in `Directory.Build.props`. Never change the `UpgradeCode`; give components new GUIDs when their paths change.
 
@@ -87,7 +91,7 @@ The publish output contains `Vitrine.exe`, `msalruntime.dll` (not in the single 
 |---|---|---|
 | `gate` | `ubuntu-latest` | decides how much the run builds: only `portable`, or the full build (see below) |
 | `portable` | `ubuntu-latest` | checks the syntax of all PowerShell scripts and workflow steps, tests the CI scripts with sample data ([`.github/scripts/scripts-test.ps1`](../.github/scripts/scripts-test.ps1)), builds and tests `tests/Vitrine.Tests` for `net10.0`, and fails if a shipped project uses a package with a known vulnerability of severity high or critical ([`.github/scripts/vulnerable-packages.ps1`](../.github/scripts/vulnerable-packages.ps1)) |
-| `windows` | `windows-latest`, after `portable` | builds the solution, runs all tests, publishes three variants, renders screenshots (artifact), signs (only when `vars.SIGNING_ACCOUNT` is set), packs the ZIP, builds the MSI, creates the SBOM (and stops if the embedded .NET runtime is older than the `System.*` packages) and `SHA256SUMS.txt`, attests provenance (public repo only), hands the packages to the next jobs through the repository's Actions cache and uploads an artifact for trying a pull request |
+| `windows` | `windows-latest`, after `portable` | builds the solution, runs all tests, publishes three variants, renders screenshots (artifact), signs (only when `vars.SIGNING_ACCOUNT` is set), packs the ZIP, builds the MSI, creates the SBOM (and stops if the embedded .NET runtime is older than the `System.*` packages) and `SHA256SUMS.txt`, attests provenance (public repo only; without it a tagged release fails), hands the packages to the next jobs through the repository's Actions cache and uploads an artifact for trying a pull request |
 | `msi-test` | fresh `windows-latest`, after `windows` | installs, updates and uninstalls the MSI ([`.github/scripts/msi-test.ps1`](../.github/scripts/msi-test.ps1)), including the check that Vitrine connects to the service and the update from the last published MSI; then does the same with `deploy\install.ps1` from the ZIP ([`.github/scripts/install-test.ps1`](../.github/scripts/install-test.ps1)) |
 | `release` | `windows-latest`, after `windows` **and** `msi-test` | checks `SHA256SUMS.txt` against the packages and publishes the release; for pull requests it stops after the check |
 
@@ -121,8 +125,9 @@ its version after every install and update.
 Release steps: rename "Unveröffentlicht" in [CHANGELOG.md](../CHANGELOG.md) to `## [X.Y.Z] – YYYY-MM-DD` (the release
 notes are taken from that section by [`.github/scripts/release-notes.ps1`](../.github/scripts/release-notes.ps1); without
 it there is no release), make sure `<Version>` in `src/Vitrine/Vitrine.csproj` is `X.Y.Z`, tag `vX.Y.Z` and push the tag.
-Then raise `<Version>` on `main` to the next patch version, and install the MSI from the release on a clean machine and
-as an update over the last **latest** build.
+Afterwards run `gh attestation verify <file> -R ict-baden/vitrine` for every file of the release, raise `<Version>` on
+`main` to the next patch version, and install the MSI from the release on a clean machine and as an update over the last
+**latest** build.
 
 ## Screenshots and banner
 
@@ -135,9 +140,9 @@ $env:VITRINE_LANGUAGE = 'de'; Vitrine.exe --screenshots out\shots --theme dark  
 
 `--mica` shows the windows on screen with the real Mica backdrop and copies them from the screen instead of rendering them off-screen (the normal run uses no Mica, because `RenderTargetBitmap` cannot see it). Use it to check the real start-up path in light and dark mode; it needs an interactive, unlocked session and is not meant for `docs/assets/`.
 
-One run draws one language and one colour scheme, the way the app starts; the CI runs all ten combinations. English images go to the given folder, every other language into a sub-folder. Copy the English ones to `docs/assets/screenshots/`. The sub-folder `layout/` holds the unlock dialog with 2, 3, 4 and 5 sign-in methods (`unlock-<n>-<theme>.png`) for checking that the method tabs fit in every language, `unlock-keyboard-<theme>.png` with the Caps Lock and layout hints, and `log-report-<theme>.png` with the dialog of the log report; they are not used in the docs. The screenshots use example data only (configuration in a temporary folder, "Lab operator", `LAB-PC-07`, `contoso.com`); they never lock the machine. The CI renders them in every full build and uploads them as the artifact "Screenshots" – useful to review translations and layouts without Windows.
+One run draws one language and one colour scheme, the way the app starts; the CI runs all ten combinations. English images go to the given folder, every other language into a sub-folder. Copy the English ones to `docs/assets/screenshots/`. The sub-folder `layout/` holds the unlock dialog with 2, 3, 4 and 5 sign-in methods (`unlock-<n>-<theme>.png`) for checking that the method tabs fit in every language, `unlock-keyboard-<theme>.png` with the Caps Lock and layout hints, and `log-report-<theme>.png` with the dialog of the log report; they are not used in the docs. The screenshots use example data only (configuration in a temporary folder, "Lab operator", `LAB-PC-07`, `contoso.com`); they never lock the machine. The pages *Audit log* and *Security keys* show the state of an installation with the service, with an example fingerprint and example keys. The CI renders them in every full build and uploads them as the artifact "Screenshots" – useful to review translations and layouts without Windows.
 
-The README banner (`docs/assets/banner.png`) is rendered from [`tools/banner/`](../tools/banner/) with a real screenshot (`npm install && npm run banner` there; needs an installed Chrome).
+The README banner (`docs/assets/banner.png`) is rendered from [`tools/banner/`](../tools/banner/) with `settings-home-light.png`, so draw the screenshots first (`npm ci`, then `node banner.js` there; needs an installed Chrome). Its text is also the alternative text in the README; a test compares them.
 
 ## Rules for changes
 

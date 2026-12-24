@@ -7,13 +7,13 @@ Which file to download, how to check it, how to roll it out, and what changes wh
 **Contents:** [Requirements](#requirements) · [Downloads](#downloads) · [Verifying the download](#verifying-the-download) · [MSI installer](#msi-installer) · [Script installation](#script-installation-installps1) · [Folder permissions](#folder-permissions) · [Deploying with Intune or Group Policy](#deploying-with-intune-or-group-policy) · [ADMX templates](#admx-templates-for-group-policy-and-intune) · [Single exe](#single-exe-without-installation) · [Autostart](#autostart) · [Upgrading from earlier builds](#upgrading-from-earlier-builds-100-and-older) · [Pitfalls](#pitfalls-for-administrators) · [Test checklist](#tested-so-far--still-to-test-on-real-devices)
 
 > [!IMPORTANT]
-> **Not code-signed yet, not yet tested on real devices.** Vitrine 1.0.1 is built and unit-tested in GitHub Actions (the Windows build nightly when `main` changed), but it has not been tested end to end on real devices yet – see the [checklist](#tested-so-far--still-to-test-on-real-devices). Program and MSI are signed as soon as code signing is set up for ICT Baden; until then Windows SmartScreen warns when you start them. Check the files against `SHA256SUMS.txt` – see [Verifying the download](#verifying-the-download).
+> **Not code-signed yet, not yet tested on real devices.** Vitrine 1.0.1 is built and unit-tested in GitHub Actions (the Windows build nightly when `main` changed), but it has not been tested end to end on real devices yet – see the [checklist](#tested-so-far--still-to-test-on-real-devices). Program and MSI are signed as soon as code signing is set up for ICT Baden; until then Windows SmartScreen warns when you start them. Check the files before you run them – see [Verifying the download](#verifying-the-download).
 
 ## Requirements
 
 | Topic | Requirement |
 |---|---|
-| **Operating system** | 64-bit Windows 10 version 1809 (build 17763) or later, or Windows 11. Builds are produced for `win-x64` only. |
+| **Operating system** | 64-bit Windows 10 version 1809 (build 17763) or later, or Windows 11. Builds are produced for `win-x64` only. On Windows 10, Microsoft supports the .NET 10 runtime Vitrine is built on only in the LTSC editions (1809, 21H2), no longer on 22H2 ([supported versions](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md), as of 2026-09-28). Vitrine itself does not check the edition; for new devices, use Windows 11 or an LTSC edition. |
 | **.NET** | None for the MSI and for `Vitrine.exe` – both carry the .NET 10 runtime. The ZIP needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) on the device; keep it up to date yourself (at least 10.0.16, earlier versions have known vulnerabilities). |
 | **Rights** | Installing needs administrator rights. Vitrine itself runs as a normal user process in the session of the signed-in user. |
 | **Network** | Only for the Microsoft Entra ID sign-in (to Microsoft) and for an optional copy of the audit log on a network share. See [Data and privacy](data-and-privacy.md). |
@@ -38,9 +38,22 @@ The installed version and build (commit) are shown in the **About Vitrine** wind
 
 ## Verifying the download
 
-Until the files are code-signed, the checksum is the only way to make sure a download is the file the build produced. Each release has a `SHA256SUMS.txt` with one line per file: the checksum and the file name.
+The files are not code-signed yet, so Windows cannot tell you where they come from. There are two ways to check a download:
 
-**PowerShell** – compare one file:
+| | Shows | Does not show |
+|---|---|---|
+| **Provenance** (`gh attestation verify`) | the file was built by the workflow of `ict-baden/vitrine` on GitHub, and from which commit | that the program is free of faults |
+| **Checksum** (`SHA256SUMS.txt`) | the download is complete and unchanged since the release | who made it: the list is in the same release as the files, so whoever could replace a file there could replace the list as well |
+
+**Provenance** – for the files of the release *latest* and of tagged versions from 1.0.1 on, with the [GitHub CLI](https://cli.github.com/) (sign in once with `gh auth login`):
+
+```powershell
+gh attestation verify .\Vitrine-1.0.1-x64.msi -R ict-baden/vitrine
+```
+
+It works for every file of a release and ends with exit code 0 if GitHub has a signed statement for exactly this file. **Version 0.5.1 has none**; the command ends with *HTTP 404* there.
+
+**Checksum** – each release has a `SHA256SUMS.txt` with one line per file: the checksum and the file name. Compare one file in PowerShell:
 
 ```powershell
 (Get-FileHash .\Vitrine-x64.msi -Algorithm SHA256).Hash.ToLower()
@@ -65,7 +78,7 @@ Get-Content .\SHA256SUMS.txt | ForEach-Object {
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-**SmartScreen.** On the first start Windows may show *Windows protected your PC*. After checking the checksum, choose *More info › Run anyway*. In managed environments, AppLocker or WDAC may block unsigned programs entirely; allow the files by hash until signed builds are available.
+**SmartScreen.** On the first start Windows may show *Windows protected your PC*. After checking the file, choose *More info › Run anyway*. In managed environments, AppLocker or WDAC may block unsigned programs entirely; allow the files by hash until signed builds are available.
 
 ## MSI installer
 
@@ -159,9 +172,9 @@ MSI and script set the permissions of the data folders as protected, that is wit
 | `%ProgramData%\ICT-Baden\Vitrine\Logs` – audit logs, **with the service** (default) | Full control | Read and execute only · *OWNER RIGHTS*: read and execute only |
 | `%ProgramData%\ICT-Baden\Vitrine\Logs` – audit logs, without the service (`SERVICE=0`, `-NoService`) | Full control | Folder: read and execute, create files · Files: read and append only · *OWNER RIGHTS*: read and execute only |
 
-With the service, only the service writes the audit log and signs every entry ([Audit log › Signed audit log](audit-log.md#signed-audit-log-format-3)); it sets the read-only permissions again at every start, also for folders created by earlier builds or by `install.ps1`. It also creates `HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` (anchors and public keys; only SYSTEM may write) and a CNG machine key for SYSTEM; both are kept on uninstallation, like the logs. When the service stops writing the log (`SERVICE=0`, key not loadable), it restores the append permissions below. A folder set with `Audit.Directory` is used by the service only if users cannot change it or its parent folder (VIT-0323 otherwise).
+With the service, only the service writes the audit log and signs every entry ([Audit log › Signed audit log](audit-log.md#signed-audit-log-format-3)); it sets the read-only permissions again at every start, also for folders created by earlier builds or by `install.ps1`. It also creates `HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` (anchors and public keys; only SYSTEM may write) and a CNG machine key for SYSTEM; both are kept on uninstallation, like the logs. When the service stops writing the log (`SERVICE=0`, key not loadable), it restores the append permissions below. A folder set with `Audit.Directory` is used by the service only if users cannot change it or its parent folder (VIT-0323 otherwise). The network copy (`Audit.NetworkDirectory`) is then written by the computer account, not by the user.
 
-**Ctrl+Alt+Del and Win+L after uninstallation.** While locked (Win+L with `Lock.ReplaceWinL` also unlocked), the service sets `DisableTaskMgr`, `DisableChangePassword`, `NoLogoff`, `NoClose` and `DisableLockWorkstation` for the user. It restores them when it stops, also before uninstallation, in all loaded user profiles. A profile that is not loaded at that moment (Windows was switched off while locked, and the user has not signed in since) keeps the values until that user signs in on this computer again while the service is installed – after an uninstallation, remove them for the users whose SID is still listed under `HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions`. Values that Vitrine set itself without the service (only possible with administrator rights) are recognised by `HKCU\Software\ICT-Baden\Vitrine\State\DisableLockWorkstationBefore`. A network copy (`Audit.NetworkDirectory`) is then written by the computer account, not by the user.
+**Ctrl+Alt+Del and Win+L after uninstallation.** While locked (Win+L with `Lock.ReplaceWinL` also unlocked), the service sets `DisableTaskMgr`, `DisableChangePassword`, `NoLogoff`, `NoClose` and `DisableLockWorkstation` for the user. It restores them when it stops, also before uninstallation, in all loaded user profiles. A profile that is not loaded at that moment (Windows was switched off while locked, and the user has not signed in since) keeps the values until that user signs in on this computer again while the service is installed – after an uninstallation, remove them for the users whose SID is still listed under `HKLM\SOFTWARE\ICT-Baden\Vitrine\Restrictions`. Values that Vitrine set itself without the service (only possible with administrator rights) are recognised by `HKCU\Software\ICT-Baden\Vitrine\State\DisableLockWorkstationBefore`.
 
 Without the service, *OWNER RIGHTS* with read access only makes sure that the creator of a log file can neither change its permissions nor delete it. Users get *Create files* on the folder only and *Append data* (not *Write data*) on the files, so they can neither overwrite nor shorten a log file – but they can append lines with a valid hash (not Part 11 capable). Administrators can change anything in both cases; that is why the log is only tamper-evident – the copy on a network share and the Windows event log serve as independent records ([Audit log](audit-log.md#what-the-log-does-and-does-not-prove)).
 
@@ -257,7 +270,7 @@ Vitrine as a **screen saver**: [Command line › Screen saver](command-line.md#s
 > purpose: a screen lock must run in every session regardless of the user, so the MSI installs the service (or, with
 > `SERVICE=0`, the autostart for all users).
 
-From this version the MSI and `install.ps1` install the Windows service **ICT-Baden Vitrine** (service name
+The MSI and `install.ps1` install the Windows service **ICT-Baden Vitrine** (service name
 `ICT-Baden.Vitrine`). It runs as LocalSystem without a user interface and
 
 - starts Vitrine in every session at sign-in (also for sessions that are already signed in when it starts, and after
@@ -293,8 +306,10 @@ cannot.
 
 With `SERVICE=0` (MSI) or `-NoService` (script), MSI and script set up the autostart for **all users** under `HKLM\…\Run` instead of the service. The switch *Start with Windows* in the settings window (page *Lock*) reads and writes only the user's **own** entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-> [!WARNING]
-> After an installation the switch therefore shows *Off*, and at every sign-in the balloon *Vitrine is running* appears. Do **not** also turn the switch on on installed devices: Vitrine then starts twice, and the second start opens the settings of the first instance (or the administrator prompt) at sign-in. Uninstalling does not remove such `HKCU` entries.
+> [!NOTE]
+> With `SERVICE=0` the switch therefore shows *Off* although Vitrine starts at sign-in. Turning it on as well does no harm: both entries start Vitrine with `--autostart`, and the second start ends without a message. It is not needed, though, and uninstalling does not remove `HKCU` entries. With the service the switch is greyed out, and Vitrine removes an entry of the user.
+>
+> Autostart entries made before 2026-10-20 have no `--autostart`. With them, every sign-in can show the balloon *Vitrine is running*, or – if Vitrine is already running – opens its settings. Install the current MSI, or turn the switch off and on again.
 
 ## Upgrading from earlier builds (1.0.0 and older)
 
@@ -329,7 +344,8 @@ Builds up to October 2026 carried the version **1.0.0** (CI builds `1.0.0-ci.N`)
 | Nothing happens after 5 failed attempts | `Security.FailureAction` is `None` by default | Choose an action – [Sign-in](sign-in.md) |
 | The unlock dialog cannot be opened (up to 0.5.1) | `Unlock.Trigger = HotkeyOnly` with an empty or unreadable `Lock.Hotkey` | Update, set a shortcut or change the trigger. Since 1.0.1 any key or click opens the dialog in this case |
 | Nobody can unlock, *VIT-0140* for everybody | `Unlock.Allowed` allows nobody, or only groups or accounts without an entry (VIT-0018) | Allow the session user, the administrators, a group or an account ([Sign-in](sign-in.md#who-may-unlock)) |
-| Balloon *Vitrine is running* at every sign-in, *Start with Windows* is *Off* | The switch only knows `HKCU`; MSI and script write `HKLM` | Leave it – do **not** turn the switch on ([Autostart](#autostart)) |
+| *Start with Windows* is *Off*, but Vitrine starts at sign-in (`SERVICE=0`) | The switch only knows `HKCU`; MSI and script write `HKLM` | Nothing to do ([Autostart](#autostart)) |
+| Balloon *Vitrine is running* or the settings at every sign-in | An autostart entry made before 2026-10-20, without `--autostart` | Install the current MSI, or turn *Start with Windows* off and on again ([Autostart](#autostart)) |
 | Vitrine starts automatically again after an MSI update | An MSI from before 2026-10-20 did not remember `AUTOSTART=0`; the current MSI does, also for installations from those builds | Use the current MSI; a value on the command line still wins |
 | Unlocking with Microsoft is not offered; only the Windows password is offered (VIT-0016, VIT-0190) | The Microsoft Edge WebView2 Runtime is missing and the broker is not used (up to 0.3.0: every configuration without the broker) | Install the WebView2 Runtime – [Entra ID › When Microsoft is not offered for unlocking](entra-id.md#when-microsoft-is-not-offered-for-unlocking) |
 | Microsoft sign-in fails after the update with an `AADSTS` error about the redirect URI | The app registration has only `http://localhost`; the broker uses `ms-appx-web://microsoft.aad.brokerplugin/<application ID>` | Add that redirect URI under *Mobile and desktop applications* – [Entra ID › App registration](entra-id.md#app-registration) |
@@ -343,20 +359,32 @@ Builds up to October 2026 carried the version **1.0.0** (CI builds `1.0.0-ci.N`)
 
 ## Tested so far / still to test on real devices
 
-Vitrine is built and its unit tests run under Windows in GitHub Actions; the screenshots are drawn by the real application on the build runner. Since 2026-10-20 the build also installs the MSI silently on a fresh runner and checks the service, files and registry; on the runner's signed-in session it checks that the service starts Vitrine and that Vitrine connects to it (`AgentConnected`, and no failed start, loss or pipe error beyond the service's start timeout). It updates that installation with a second build (service on, no reboot needed), uninstalls it without leftovers, installs with `SERVICE=0 AUTOSTART=1` and updates without properties (the choice stays), and finally installs the last published MSI with `SERVICE=0 AUTOSTART=0` and updates it to the new build (`.github/scripts/msi-test.ps1`). Releases wait for this test. That covers the mechanics on an administrator account, not a real device with a standard user, a locked session or sleep. A complete functional test on real devices is still **open** for every item below. Please go through it once before a rollout and report results as an [issue](https://github.com/ict-baden/vitrine/issues).
+### Tested
+
+| What | When, version | Where | How |
+|---|---|---|---|
+| Logic outside Windows APIs, texts, windows without a visible desktop | every build | Linux and Windows Server 2025 (GitHub Actions) | unit tests; the screenshots are drawn by the real application |
+| **MSI:** silent installation with the service (automatic, LocalSystem), files, registry, event source and Start menu entry; the service starts Vitrine in the signed-in session and Vitrine connects to it; signed entries, log folder read-only for users, `--verify-log` intact; update with the service and with `SERVICE=0` without a restart, with one entry in *Settings › Apps*; `SERVICE` and `AUTOSTART` kept, also from the MSI published before; update over an exe with a higher file version; uninstallation removes service, program folder, event source, autostart, shortcut and the MSI's registry values and keeps configuration and audit logs | before every release; last run before this version: 2026-11-26, 0.5.1 | Windows Server 2025, build 26100, administrator account (GitHub Actions) | [`msi-test.ps1`](../.github/scripts/msi-test.ps1) |
+| **`install.ps1`** from the ZIP: installation, installation over it with `-Config`, `-Uninstall`; the service starts Vitrine, and it connects | before every release since 1.0.1 (up to 0.5.1 the script failed at every installation) | as above | [`install-test.ps1`](../.github/scripts/install-test.ps1) |
+| MSI installed, service and Vitrine running, entries of the session arrive signed in the audit log, `--verify-log` intact | 2026-10-27, 0.4.0 | one Windows 11 computer (build not recorded) | by hand |
+| The Windows sign-in dialog (`windowslogon`) does not offer FIDO2 security keys | 2026-10-27, 0.4.0 | Windows 11 (build not recorded) | by hand |
+
+A release is only published if the MSI and the script test have passed. They cover the mechanics on an administrator account – not a locked session, a standard user, sleep or a real sign-in.
+
+### Open
+
+A complete functional test on real devices is still **open** for every item below; nothing of it has been checked with version 1.0.1. Please go through the list once before a rollout and report results as an [issue](https://github.com/ict-baden/vitrine/issues).
 
 **Installation**
 
 - [ ] MSI on a clean machine (Windows 10 1809 and Windows 11): install silently with a user signed in, the service starts Vitrine in that session at once, Start menu entry, event source `ICT-Baden Vitrine` registered, folder permissions as in [Folder permissions](#folder-permissions)
+- [ ] Update from 0.5.1 to 1.0.1 with a configuration saved before: settings, audit log and registered security keys are still there
 - [ ] Service as a **standard user** (not administrator): Vitrine connects to the service (no `AgentStartFailed … no connection` in the audit log after a minute)
 - [ ] Update and uninstall **while a session is locked**: the session is disconnected, after signing in again Vitrine is locked (with the service); with `SERVICE=0` the lock is open during the update – distribute updates outside locked sessions
 - [ ] Sleep and hibernate while locked and unlocked: after waking up, no `SessionDisconnected` and no restart of Vitrine
-- [ ] MSI with `SERVICE=0` and with `SERVICE=0 AUTOSTART=0`: service idle (`supervision off` in the audit log), `HKLM\…\Run` entry only without `AUTOSTART=0`
 - [ ] Service: Vitrine starts at sign-in through the service; ending it in Task Manager while unlocked → restarted; while locked → session disconnected, after signing in again Vitrine is locked; *Exit* as administrator → not restarted; RDP and fast user switching
-- [ ] MSI uninstall: program folder, event source and autostart removed, configuration and audit logs remain
 - [ ] Upgrade from an old 1.0.0 build: install the new MSI over it (no prior uninstall); old `config.json` and old policy path are read and flagged; *Save* writes to the new folder
-- [ ] Update from one 0.1.0 CI build to the next replaces it without a second entry in *Settings › Apps*
-- [ ] `install.ps1` from the unpacked ZIP, with and without `-Config`, and `-Uninstall`
+- [ ] `install.ps1` on a real device, also with `-NoService` and through Intune
 - [ ] ADMX import in Group Policy and Intune; values arrive and are locked in the settings
 - [ ] A policy changed while Vitrine is running, unlocked and locked: it applies about a minute after `gpupdate`, with one `Configuration reloaded` entry in the audit log and unsaved changes in open settings still there. While locked, also with *Covered* and with `Lock.Mode = Desktop`: the overlays are drawn again without showing the desktop in between, an open unlock dialog stays usable, and a corrected unlock group can unlock
 

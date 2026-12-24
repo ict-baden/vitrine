@@ -123,6 +123,17 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Release_ohne_Herkunftsnachweis_scheitert()
+    {
+        // installation.md nennt „gh attestation verify“; v0.5.1 hat keinen Nachweis, und der Lauf blieb trotzdem grün
+        var workflow = File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/workflows/build.yml")).Replace("\r\n", "\n");
+        var step = Regex.Match(workflow, @"- name: Herkunftsnachweis\n.*?(?=\n\n)", RegexOptions.Singleline).Value;
+        Assert.Contains("actions/attest-build-provenance@", step);
+        Assert.Contains("continue-on-error: ${{ github.ref_type != 'tag' }}", step);
+        Assert.Contains("gh attestation verify", File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/installation.md")));
+    }
+
+    [Fact]
     public void Keine_Verweise_mehr_auf_das_alte_Repo()
     {
         var hits = new List<string>();
