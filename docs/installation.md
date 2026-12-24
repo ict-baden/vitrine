@@ -14,7 +14,7 @@ Which file to download, how to check it, how to roll it out, and what changes wh
 | Topic | Requirement |
 |---|---|
 | **Operating system** | 64-bit Windows 10 version 1809 (build 17763) or later, or Windows 11. Builds are produced for `win-x64` only. |
-| **.NET** | None for the MSI and for `Vitrine.exe` – both carry the .NET 10 runtime. The ZIP needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). |
+| **.NET** | None for the MSI and for `Vitrine.exe` – both carry the .NET 10 runtime. The ZIP needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) on the device; keep it up to date yourself (at least 10.0.16, earlier versions have known vulnerabilities). |
 | **Rights** | Installing needs administrator rights. Vitrine itself runs as a normal user process in the session of the signed-in user. |
 | **Network** | Only for the Microsoft Entra ID sign-in (to Microsoft) and for an optional copy of the audit log on a network share. See [Data and privacy](data-and-privacy.md). |
 

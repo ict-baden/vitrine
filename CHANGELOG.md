@@ -12,6 +12,9 @@ Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://ke
 - **README:** Die Einleitung sagt „It offers …“ statt „It adds …“; die Kurzübersicht beschreibt den Stand mit Dienst (Dienst trennt die Sitzung und startet Vitrine gesperrt neu, ohne Dienst der Wächter) und nennt alle im Strg+Alt+Entf-Bildschirm ausgeblendeten Einträge.
 - **[Grenzen](docs/limitations.md):** Die Liste der offenen Punkte nennt nur noch, was offen ist (Codesignatur, externer Penetrationstest); die erledigten Repository-Einstellungen sind gestrichen.
 
+### Sicherheit
+- **.NET-Pakete 10.0.16:** `System.Formats.Cbor` (vorher 10.0.15), `System.ServiceProcess.ServiceController` und `System.DirectoryServices.Protocols` (vorher 10.0.13; THIRD-PARTY-NOTICES.txt Einträge 6, 9 und 10). Behebt CVE-2026-128145, eine Denial-of-Service-Lücke beim Prüfen von JSON- und CBOR-Daten ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)); Vitrine liest mit CBOR die Antworten von FIDO2-Sicherheitsschlüsseln. Die Lücke steckt auch in der .NET-Laufzeit bis 10.0.15, die MSI und `Vitrine.exe` mitbringen. **Wer das ZIP einsetzt,** aktualisiert die .NET 10 Desktop Runtime auf dem Gerät selbst auf mindestens 10.0.16. Lizenz (MIT) unverändert.
+
 ## [0.5.1] – 2026-11-12
 
 Am Programm ändert sich gegenüber 0.5.0 nur eine aktualisierte Bibliothek (siehe „Sicherheit“). Die Dokumentation führt Vitrine nicht mehr als Vorabversion; die Grenzen – noch nicht signiert, noch nicht auf echten Geräten durchgetestet – gelten unverändert. Die Versionsnummer steigt auf 0.5.1, damit Installationen früherer 0.5.0-Builds sauber aktualisiert werden.

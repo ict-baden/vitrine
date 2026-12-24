@@ -60,10 +60,10 @@ Vitrine itself is licensed under the MIT licence (see LICENSE).
    https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT
    https://github.com/dotnet/winforms/blob/main/THIRD-PARTY-NOTICES.TXT
 
-6. System.ServiceProcess.ServiceController 10.0.13 - runs Vitrine.exe as the Windows service "ICT-Baden Vitrine"
+6. System.ServiceProcess.ServiceController 10.0.16 - runs Vitrine.exe as the Windows service "ICT-Baden Vitrine"
    (NuGet package "System.ServiceProcess.ServiceController")
    Files: System.ServiceProcess.ServiceController.dll (bundled into Vitrine.exe or next to it)
-   Source: https://github.com/dotnet/runtime (tag v10.0.13)
+   Source: https://github.com/dotnet/runtime (tag v10.0.16)
    Copyright (c) .NET Foundation and Contributors
    Licence: MIT (section A)
 
@@ -90,19 +90,19 @@ Vitrine itself is licensed under the MIT licence (see LICENSE).
    and StringTemplate4 (BSD 3-Clause); they belong to the package's build tools (wv2winrt) and are not shipped.
    The Microsoft Edge WebView2 Runtime itself is part of Windows (or installed separately) and is not shipped.
 
-9. System.Formats.Cbor 10.0.15 - reads the CBOR data of FIDO2 security keys (attestation, authenticator data, COSE keys)
+9. System.Formats.Cbor 10.0.16 - reads the CBOR data of FIDO2 security keys (attestation, authenticator data, COSE keys)
    for the sign-in method "Security key"
    (NuGet package "System.Formats.Cbor", licence expression "MIT")
    Files: System.Formats.Cbor.dll (bundled into Vitrine.exe or next to it)
-   Source: https://github.com/dotnet/runtime (tag v10.0.15)
+   Source: https://github.com/dotnet/runtime (tag v10.0.16)
    Copyright (c) .NET Foundation and Contributors
    Licence: MIT (section A)
 
-10. System.DirectoryServices.Protocols 10.0.13 - LDAP access to Active Directory for the security key store
+10. System.DirectoryServices.Protocols 10.0.16 - LDAP access to Active Directory for the security key store
    "ActiveDirectory" (Fido.Store; signed and sealed Negotiate/Kerberos connections)
    (NuGet package "System.DirectoryServices.Protocols", licence expression "MIT")
    Files: System.DirectoryServices.Protocols.dll (bundled into Vitrine.exe or next to it)
-   Source: https://github.com/dotnet/runtime (tag v10.0.13)
+   Source: https://github.com/dotnet/runtime (tag v10.0.16)
    Copyright (c) .NET Foundation and Contributors
    Licence: MIT (section A)
 

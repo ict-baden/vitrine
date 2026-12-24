@@ -79,20 +79,29 @@ public sealed class RepositoryTests
     [Fact]
     public void Jede_ausgelieferte_Abhaengigkeit_steht_in_den_Hinweisen()
     {
-        var notices = File.ReadAllText(Path.Combine(RepoPaths.Root, "THIRD-PARTY-NOTICES.txt"));
-        var csproj = XDocument.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Vitrine.csproj"));
-        foreach (var p in csproj.Descendants("PackageReference"))
+        var notices = File.ReadAllText(Path.Combine(RepoPaths.Root, "THIRD-PARTY-NOTICES.txt")).Replace("\r\n", "\n");
+        // Einträge „1. …“, darunter „a) …“; die Lizenztexte beginnen mit Abschnitt A. Die Version muss beim Paket selbst stehen:
+        // Bis 2026-12 genügte ein Treffer irgendwo, ein Eintrag mit veralteter Version fiel so nicht auf.
+        var entries = Regex.Split(notices[..notices.IndexOf("\nA. MIT License", StringComparison.Ordinal)], @"\n(?=\d+\. |   [a-z]\) )");
+        var doc = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/development.md"));
+        foreach (var (id, version) in ShippedPackages())
         {
-            var id = p.Attribute("Include")!.Value;
-            var version = p.Attribute("Version")!.Value.Trim('[', ']'); // [4.84.1] = genau diese Version
-            Assert.Contains($"\"{id}\"", notices);
-            Assert.Contains(version, notices);
+            var entry = Assert.Single(entries, e => e.Contains($"\"{id}\"", StringComparison.Ordinal));
+            Assert.True(Regex.IsMatch(entry, $@"(?<![\d.]){Regex.Escape(version)}(?![\d.]*\d)"), $"THIRD-PARTY-NOTICES.txt: {id} ohne Version {version}\n{entry}");
+            foreach (Match tag in Regex.Matches(entry, @"\(tag v?(?<v>[\d.]+)\)"))
+                Assert.True(version == tag.Groups["v"].Value, $"THIRD-PARTY-NOTICES.txt: {id} {version}, Quelle nennt {tag.Value}");
+            Assert.True(doc.Contains($"`{id}` {version}", StringComparison.Ordinal), $"docs/development.md: `{id}` {version} fehlt");
         }
         // Mitgelieferte Teile mit eigener Lizenz (Ausnahmen nach richtlinien/02 und 06)
         Assert.Contains("Microsoft.Windows.SDK.NET.dll", notices);
         Assert.Contains("MICROSOFT SOFTWARE LICENSE TERMS", notices);
         Assert.Contains("Microsoft Reciprocal License", notices);
     }
+
+    /// <summary>Pakete der ausgelieferten Projekte mit ihrer Version ([4.84.1] = genau diese Version).</summary>
+    private static IEnumerable<(string Id, string Version)> ShippedPackages() =>
+        RepoPaths.Files("src", "*.csproj").SelectMany(f => XDocument.Load(f).Descendants("PackageReference"))
+            .Select(p => (p.Attribute("Include")!.Value, p.Attribute("Version")!.Value.Trim('[', ']')));
 
     [Fact]
     public void WebView2_Lader_mit_geprueften_Lizenz_und_Pruefsummen()
