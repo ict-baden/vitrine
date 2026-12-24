@@ -358,6 +358,7 @@ Vitrine is built and its unit tests run under Windows in GitHub Actions; the scr
 - [ ] Update from one 0.1.0 CI build to the next replaces it without a second entry in *Settings › Apps*
 - [ ] `install.ps1` from the unpacked ZIP, with and without `-Config`, and `-Uninstall`
 - [ ] ADMX import in Group Policy and Intune; values arrive and are locked in the settings
+- [ ] A policy changed while Vitrine is running, unlocked and locked: it applies about a minute after `gpupdate`, with one `Configuration reloaded` entry in the audit log and unsaved changes in open settings still there. While locked, also with *Covered* and with `Lock.Mode = Desktop`: the overlays are drawn again without showing the desktop in between, an open unlock dialog stays usable, and a corrected unlock group can unlock
 
 **Locking**
 
@@ -385,5 +386,6 @@ Vitrine is built and its unit tests run under Windows in GitHub Actions; the scr
 **Audit log and languages**
 
 - [ ] `--verify-log` on the original file → intact; after changing one line → changed (exit code 2)
+- [ ] Log report of a quarter, made by an auditor without administrator rights in the settings and with `--audit-report`: entries match the log files, the integrity check is correct, the printout is readable
 - [ ] Network copy and Windows event log receive every entry
 - [ ] Every window in all five languages, especially Chinese (fonts, text length)
