@@ -368,6 +368,7 @@ Builds up to October 2026 carried the version **1.0.0** (CI builds `1.0.0-ci.N`)
 | **`install.ps1`** from the ZIP: installation, installation over it with `-Config`, `-Uninstall`; the service starts Vitrine, and it connects | before every release since 1.0.1 (up to 0.5.1 the script failed at every installation) | as above | [`install-test.ps1`](../.github/scripts/install-test.ps1) |
 | MSI installed, service and Vitrine running, entries of the session arrive signed in the audit log, `--verify-log` intact | 2026-10-27, 0.4.0 | one Windows 11 computer (build not recorded) | by hand |
 | The Windows sign-in dialog (`windowslogon`) does not offer FIDO2 security keys | 2026-10-27, 0.4.0 | Windows 11 (build not recorded) | by hand |
+| Silent MSI update from 0.5.0 to 1.0.1 with the service and an existing configuration, nobody signed in: `config.json` unchanged byte for byte, service running, audit log continued and intact over several months (`--verify-log`), `--audit-report` writes the report; the published MSI 0.5.1 refuses to replace 1.0.1 | 2026-12-24, 1.0.1 | one Windows 11 Pro computer, build 26300, Entra-joined | by hand, remotely |
 
 A release is only published if the MSI and the script test have passed. They cover the mechanics on an administrator account – not a locked session, a standard user, sleep or a real sign-in.
 
