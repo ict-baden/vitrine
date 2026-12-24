@@ -84,6 +84,20 @@ public sealed class PromptTurnTests
     }
 
     [Fact]
+    public async Task Inzwischen_entsperrt_kein_Entsperr_Dialog_mehr()
+    {
+        // Locking() gilt nur für die anderen Dialoge; hier zählt allein die zweite Frage nach dem Sperrzustand
+        _locked = true;
+        var ready = Ready();
+        var request = Ask(true, ready, new());
+        _locked = false;
+        ready.SetResult("");
+        Assert.Null(await Within(request));
+        Assert.Equal(0, _shown);
+        Assert.False(_turn.Busy);
+    }
+
+    [Fact]
     public async Task Entsperren_geht_immer_auch_neben_einer_haengenden_Anfrage()
     {
         var hanging = Ready();
