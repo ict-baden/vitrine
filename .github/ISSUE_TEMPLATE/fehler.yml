@@ -1,6 +1,6 @@
 name: Fehler melden / Bug report
 description: Etwas funktioniert nicht wie beschrieben. / Something does not work as documented.
-labels: [fehler]
+labels: [bug]
 body:
   - type: markdown
     attributes:
@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: Aus dem Info-Fenster (Infobereich › Info). / From the About window (tray › About).
-      placeholder: 0.1.0-ci.12
+      placeholder: 1.0.1
     validations:
       required: true
   - type: dropdown
@@ -33,7 +33,7 @@ body:
     attributes:
       label: Anmeldeverfahren / Sign-in method
       multiple: true
-      options: [Microsoft Entra ID, Windows-Kennwort / Windows password, Windows Hello, Entsperr-Kennwort / unlock password, Plugin, nicht betroffen / not relevant]
+      options: [Microsoft Entra ID, Windows-Kennwort / Windows password, Windows Hello, Windows-Anmeldung / Windows sign-in dialog, Sicherheitsschlüssel / security key, Entsperr-Kennwort / unlock password, Plugin, nicht betroffen / not relevant]
   - type: textarea
     id: schritte
     attributes:

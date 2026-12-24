@@ -111,6 +111,18 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Vorlagen_fuer_Issues_nutzen_vorhandene_Labels()
+    {
+        // „fehler“ und „wunsch“ gab es im Repo nie, GitHub ließ sie ohne Meldung weg
+        string[] known = ["bug", "enhancement", "documentation", "question", "accessibility", "gxp", "performance"];
+        var templates = RepoPaths.Files(".github/ISSUE_TEMPLATE", "*.yml").Select(File.ReadAllText).ToList();
+        var labels = templates.SelectMany(t => Regex.Matches(t, @"^labels: \[(?<l>[^\]]*)\]", RegexOptions.Multiline))
+            .SelectMany(m => m.Groups["l"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).ToList();
+        Assert.Equal(2, labels.Count);
+        Assert.All(labels, l => Assert.Contains(l, known));
+    }
+
+    [Fact]
     public void Keine_Verweise_mehr_auf_das_alte_Repo()
     {
         var hits = new List<string>();
