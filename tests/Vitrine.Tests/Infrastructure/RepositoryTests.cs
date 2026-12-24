@@ -149,6 +149,15 @@ public sealed class RepositoryTests
             Assert.DoesNotMatch(@"\b(?:\d+|eight|nine|ten|eleven|twelve) (?:settings )?pages\b", File.ReadAllText(Path.Combine(RepoPaths.Root, file)));
     }
 
+    [Fact]
+    public void Doku_zur_Anmeldung_nennt_die_Seiten_fuer_Pruefer()
+    {
+        // Welche es sind, prüft SettingsWindowTests am Fenster; sign-in.md nannte nur das Protokoll
+        var names = LocalizationTests.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Resources/UiStrings.resx"));
+        var line = File.ReadLines(Path.Combine(RepoPaths.Root, "docs/sign-in.md")).Single(l => l.StartsWith("| Open settings |", StringComparison.Ordinal));
+        Assert.Equal([names["Nav_Audit"], names["Nav_Keys"], names["Nav_Info"]], Regex.Matches(line, @"\*(?<n>[^*]+)\*").Select(m => m.Groups["n"].Value));
+    }
+
     /// <summary>Seiten der Einstellungen, wie docs/command-line.md sie bei --screenshots aufzählt.</summary>
     internal static List<string> SettingsPagesInDocs()
     {

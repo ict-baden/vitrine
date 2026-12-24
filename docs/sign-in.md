@@ -303,7 +303,7 @@ required"**:
 
 | Action | When the dialog appears |
 |---|---|
-| Open settings | `Security.SettingsAdminOnly` is on (default) and the session user is not a configuration administrator, or another person has unlocked since (since 1.0.1). Auditors (`Roles.Auditors`) are accepted too and get the settings read-only (audit log only) |
+| Open settings | `Security.SettingsAdminOnly` is on (default) and the session user is not a configuration administrator, or another person has unlocked since (since 1.0.1). Auditors (`Roles.Auditors`) are accepted too and get the settings read-only ([three pages](roles-and-governance.md#roles): *Audit log*, *Security keys* and *About*) |
 | Exit Vitrine | always while `Security.ExitRequiresAdmin` is on (default), also for administrators |
 
 The administrator dialog never offers the shared unlock password, preselects the Windows password, has an empty user
