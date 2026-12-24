@@ -163,6 +163,20 @@ public sealed class AuditFolderChangeTests : IDisposable
     }
 
     [Fact]
+    public void Nur_kopierte_Dateien_im_alten_Ordner_bleiben_pruefbar()
+    {
+        W(3);
+        Directory.CreateDirectory(B);
+        foreach (var f in Directory.GetFiles(A)) File.Copy(f, Path.Combine(B, Path.GetFileName(f)));
+        Go(B);
+        AllOk(A, B);
+        Assert.Equal(AuditFolderChange.Normalize(B), Verify(October(A)).ContinuedIn);
+        Go(A);
+        AllOk(A, B);
+        Assert.DoesNotContain(Read(October(A)).Concat(Read(October(B))), e => e.Event == AuditEventType.Error);
+    }
+
+    [Fact]
     public void Nicht_erreichbarer_Ordner_bekommt_keinen_Abschluss_und_die_Rueckkehr_gelingt()
     {
         // Freigabe beim Start des Dienstes nicht da: Standardordner, kurz danach wieder zurück

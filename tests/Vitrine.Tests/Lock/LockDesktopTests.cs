@@ -457,7 +457,7 @@ public sealed class LockDesktopTests
     }
 
     [Fact]
-    public void Ereignis_IDs_der_Version_0_5_sind_fest()
+    public void Ereignis_IDs_sind_fest()
     {
         // Ereignis-ID = 1000 + Nummer; Filter in SIEM-Systemen hängen daran (docs/audit-log.md)
         Assert.Equal(1024, 1000 + (int)AuditEventType.UnlockBypass);
@@ -469,9 +469,10 @@ public sealed class LockDesktopTests
         Assert.Equal(1029, 1000 + (int)AuditEventType.FidoKeyRevoked);
         Assert.Equal(1030, 1000 + (int)AuditEventType.FidoKeyRejected);
         Assert.Equal(1031, 1000 + (int)AuditEventType.FidoCloneSuspected);
-        Assert.Equal(AuditEventType.FidoCloneSuspected, Enum.GetValues<AuditEventType>().Max());
-        foreach (var fido in new[] { AuditEventType.FidoKeyRegistered, AuditEventType.FidoKeyRevoked, AuditEventType.FidoKeyRejected, AuditEventType.FidoCloneSuspected })
-            Assert.DoesNotContain(fido, Vitrine.Core.Service.AuditBroker.ClientEvents);
+        Assert.Equal(1032, 1000 + (int)AuditEventType.AuditDirectoryChanged);
+        Assert.Equal(AuditEventType.AuditDirectoryChanged, Enum.GetValues<AuditEventType>().Max());
+        foreach (var service in new[] { AuditEventType.FidoKeyRegistered, AuditEventType.FidoKeyRevoked, AuditEventType.FidoKeyRejected, AuditEventType.FidoCloneSuspected, AuditEventType.AuditDirectoryChanged })
+            Assert.DoesNotContain(service, Vitrine.Core.Service.AuditBroker.ClientEvents);
     }
 
     [Fact]

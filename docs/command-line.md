@@ -71,7 +71,7 @@ Checks one audit log file (`audit-yyyy-MM.jsonl`, also a network copy `<COMPUTER
 
 ### `--export-audit-key [<file>]`
 
-Writes the public keys of the audit log of this computer (ID, SHA-256 fingerprint, SubjectPublicKeyInfo) and the current anchors (last sequence number and hash per month) to `<file>`, as JSON in the format of `audit-keys.json`, and shows the fingerprint; without a file it only shows the fingerprint. No administrator rights needed; nothing secret is exported. Use the file with `--verify-log … --keys <file>` on another computer, and record the fingerprint in your validation documents. Exit code **0**, **1** if the service has not created a key yet (no service, or `SERVICE=0`; message VIT-0310) or the file cannot be written.
+Writes the public keys of the audit log of this computer (ID, SHA-256 fingerprint, SubjectPublicKeyInfo) and the current anchors (last sequence number and hash per month, with the folder; after a [change of the folder](audit-log.md#changing-the-folder) also the ends of the files in folders the service left) to `<file>`, as JSON in the format of `audit-keys.json`, and shows the fingerprint; without a file it only shows the fingerprint. No administrator rights needed; nothing secret is exported. Use the file with `--verify-log … --keys <file>` on another computer, and record the fingerprint in your validation documents. Exit code **0**, **1** if the service has not created a key yet (no service, or `SERVICE=0`; message VIT-0310) or the file cannot be written.
 
 ### `--rotate-audit-key`
 

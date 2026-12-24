@@ -104,7 +104,13 @@ public sealed class VitrineService : ServiceBase
                         Log(AuditEventType.AgentStopped, $"Session {gone}: no longer exists, no longer supervised");
             // Einstellungen (Protokollordner, Entra) neu lesen: Der Dienst prüft Signaturen mit ihnen
             _store?.Load();
-            if (_log?.Signed is not null && CheckLogFolder() is { } changed) Log(AuditEventType.Error, changed);
+            if (_log?.Signed is null) return;
+            if (_logFolder.Check(EffectiveDirectory(_store!.Current.Audit)) is { } changed) Log(AuditEventType.Error, changed);
+            try { ProtectDefaultFolder(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                Log(AuditEventType.Error, $"Audit folder permissions: {ex.Message}");
+            }
         }
         finally { Volatile.Write(ref _reloading, 0); }
     }
@@ -119,7 +125,8 @@ public sealed class VitrineService : ServiceBase
         {
             var keys = new CngAuditKeyStore();
             keys.Current();
-            var refused = CheckLogFolder();
+            var refused = _logFolder.Check(EffectiveDirectory(_store!.Current.Audit));
+            ProtectDefaultFolder();
             var signed = new SignedAuditLog(SignedSettings, keys, new RegistryAnchorStore(writable: true), new EventLogSink())
             {
                 // Als SYSTEM nie mehr in einen Ordner, den inzwischen Benutzer ändern können
@@ -233,19 +240,14 @@ public sealed class VitrineService : ServiceBase
         string.IsNullOrWhiteSpace(a.Directory) ? AppPaths.MachineLogDir : Environment.ExpandEnvironmentVariables(a.Directory);
 
     /// <summary>
-    /// Ordner aus Audit.Directory prüfen (<see cref="AuditDirectoryGuard"/>), beim Start und jede Minute, nie beim Schreiben.
-    /// Ergebnis: Text für das Protokoll, wenn sich etwas geändert hat. Den Standardordner schützt der Dienst selbst, sobald er
-    /// zum ersten Mal dorthin schreibt; ein eigener Ordner gilt nur, wenn er schon geschützt ist.
+    /// Den Standardordner schützt der Dienst selbst, einmal je Lauf, sobald er dorthin schreibt (auch nach einem Wechsel); ein
+    /// eigener Ordner (Audit.Directory) gilt nur, wenn ihn Benutzer nicht ändern können (<see cref="AuditDirectoryGuard"/>).
     /// </summary>
-    private string? CheckLogFolder()
+    private void ProtectDefaultFolder()
     {
-        var changed = _logFolder.Check(EffectiveDirectory(_store!.Current.Audit));
-        if (!_defaultFolderProtected && AuditState.IsDefaultLogFolder(_logFolder.Folder))
-        {
-            AuditState.ProtectLogFolder(_logFolder.Folder);
-            _defaultFolderProtected = true;
-        }
-        return changed;
+        if (_defaultFolderProtected || !AuditState.IsDefaultLogFolder(_logFolder.Folder)) return;
+        _defaultFolderProtected = true;
+        AuditState.ProtectLogFolder(_logFolder.Folder);
     }
 
     /// <summary>Einstellungen für das signierte Protokoll, mit dem geprüften Ordner.</summary>

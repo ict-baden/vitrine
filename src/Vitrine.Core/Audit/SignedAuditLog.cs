@@ -220,6 +220,13 @@ public sealed class SignedAuditLog
                 _anchors.SetLeavePoint(p with { Folder = AuditFolderChange.Normalize(dir) });
                 _anchors.RemoveLeavePoint(p.Month, p.Folder);
             }
+        try
+        {
+            // Nur kopiert: Die Datei im alten Ordner endet hier, wie ohne Abschluss verlassen
+            if (Tail(Path.Combine(old, AuditFormat.FileName(end.Month)))?.Entry?.Hash == end.Hash)
+                _anchors.SetLeavePoint(new AuditLeavePoint(end.Month, end.Seq, end.Hash, old));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return true;
     }
 
@@ -283,11 +290,11 @@ public sealed class SignedAuditLog
 
     /// <param name="Entry">null = nicht lesbar.</param>
     /// <param name="Own">Vom Dienst signiert.</param>
-    private sealed record TailLine(string Line, AuditEntry? Entry, bool Own);
+    private sealed record TailLine(AuditEntry? Entry, bool Own);
 
     /// <summary>Letzte Zeile der Datei; null, wenn es keine gibt.</summary>
     private TailLine? Tail(string file) =>
-        File.Exists(file) && AuditLog.LastLine(file) is { } line ? new TailLine(line, AuditLog.Parse(line), IsOwnLine(line)) : null;
+        File.Exists(file) && AuditLog.LastLine(file) is { } line ? new TailLine(AuditLog.Parse(line), IsOwnLine(line)) : null;
 
     private static string Describe(TailLine? tail) => tail switch
     {
@@ -309,17 +316,17 @@ public sealed class SignedAuditLog
         var pending = new List<AuditRecord>();
         var anchor = _anchors.Get(month);
         var all = _anchors.All();
-        var tailLine = File.Exists(file) ? AuditLog.LastLine(file) : null;
-        var tail = tailLine is null ? null : AuditLog.Parse(tailLine);
+        var last = Tail(file);
+        var tail = last?.Entry;
 
         if (anchor is not null)
         {
             // Hier hat der Dienst schon geschrieben: Das Dateiende muss der Anker sein oder eine gültige, neuere eigene Zeile
             // (Absturz zwischen Schreiben und Anker)
-            if (tail is not null && tail.V == AuditFormat.Signed && IsOwnLine(tailLine!) &&
+            if (tail is not null && tail.V == AuditFormat.Signed && last!.Own &&
                 (tail.Seq > anchor.Seq || (tail.Seq == anchor.Seq && tail.Hash == anchor.Hash)))
                 return (file, tail.Hash, tail.Seq, pending);
-            pending.Add(Problem($"{Path.GetFileName(file)} ends with {Describe(tailLine is null ? null : new TailLine(tailLine, tail, false))}, the service wrote up to sequence {anchor.Seq} – continuing from there"));
+            pending.Add(Problem($"{Path.GetFileName(file)} ends with {Describe(last)}, the service wrote up to sequence {anchor.Seq} – continuing from there"));
             return (file, anchor.Hash, anchor.Seq, pending);
         }
 
@@ -328,7 +335,7 @@ public sealed class SignedAuditLog
         if (tail is not null && tail.V == AuditFormat.Signed)
         {
             // Signierte Zeile ohne Anker (Anker verloren, z. B. Registry zurückgesetzt): fortsetzen, wenn sie echt ist
-            if (IsOwnLine(tailLine!)) return (file, tail.Hash, tail.Seq, pending);
+            if (last!.Own) return (file, tail.Hash, tail.Seq, pending);
             pending.Add(Problem($"{Path.GetFileName(file)} ends with a signed line that does not verify"));
             return (file, before?.Hash, Math.Max(maxSeq, tail.Seq), pending);
         }
@@ -342,7 +349,7 @@ public sealed class SignedAuditLog
             });
             return (file, tail.Hash, Math.Max(maxSeq, tail.Seq), pending);
         }
-        if (tailLine is not null)
+        if (last is not null)
         {
             // Unlesbare letzte Zeile ohne Anker: neue Kette in der Datei, der Bruch bleibt beim Prüfen sichtbar
             pending.Add(Problem($"{Path.GetFileName(file)} ends with an unreadable line"));
