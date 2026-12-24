@@ -396,6 +396,30 @@ public sealed class SettingsWindowTests
         w.CloseNow();
     });
 
+    [Fact]
+    public Task Pruefer_stellt_auf_keiner_sichtbaren_Seite_etwas_ein() => WpfHost.RunAsync(() =>
+    {
+        // Prüfung vom 2026-12-24: Die Seite „Sicherheitsschlüssel“ blieb für Prüfer sichtbar (Liste, VIT-0427), ihre Felder aber
+        // bedienbar; gespeichert wurde nichts davon
+        using var setup = new Setup();
+        var w = setup.Open(access: SettingsAccess.AuditOnly);
+        w.ShowActivated = w.ShowInTaskbar = false;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = w.Top = -32000;
+        w.Show(); // erst beim Laden gilt der Zugriff
+        var visible = new (RadioButton Nav, StackPanel Page)[]
+        {
+            (w.NavHome, w.PageHome), (w.NavLock, w.PageLock), (w.NavUnlock, w.PageUnlock), (w.NavLook, w.PageLook), (w.NavSecurity, w.PageSecurity),
+            (w.NavRoles, w.PageRoles), (w.NavKeys, w.PageKeys), (w.NavEntra, w.PageEntra), (w.NavAudit, w.PageAudit),
+            (w.NavIntegration, w.PageIntegration), (w.NavInfo, w.PageInfo),
+        }.Where(p => p.Nav.Visibility == Visibility.Visible).ToList();
+        Assert.Equal([w.NavKeys, w.NavAudit, w.NavInfo], visible.Select(p => p.Nav));
+        var open = visible.SelectMany(p => Cards(p.Page)).Where(c => c.PolicyPath is not null && c.IsEnabled).Select(c => c.PolicyPath).ToList();
+        Assert.True(open.Count == 0, string.Join(", ", open));
+        w.CloseNow();
+        return Task.CompletedTask;
+    });
+
     private static SettingCard Card(DependencyObject root, string path) => Cards(root).Single(c => c.PolicyPath == path);
 
     private static IEnumerable<SettingCard> Cards(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()

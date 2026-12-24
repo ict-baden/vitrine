@@ -18,7 +18,7 @@ All of it is off or unchanged by default: without configuration Vitrine behaves 
 |---|---|---|---|
 | **Configuration administrator** | `Roles.ConfigAdmins` | open and change the settings, exit Vitrine (with `Security.SettingsAdminOnly` and `Security.ExitRequiresAdmin`, both on by default) | administrators |
 | **Security key registrar** | `Roles.Registrars` | register and revoke security keys for other persons (used by the security key method) | administrators |
-| **Auditor** | `Roles.Auditors` | view the audit log, write the [log report](audit-log.md#report-for-review) and the [authorization report](#authorization-report); nothing else | configuration administrators |
+| **Auditor** | `Roles.Auditors` | view the audit log, write the [log report](audit-log.md#report-for-review) and the [authorization report](#authorization-report), see the list of [security keys](security-keys.md); change nothing | configuration administrators |
 
 Entries use the syntax of `Unlock.AllowedGroups` ([Sign-in › Who may unlock](sign-in.md#who-may-unlock)): `DOMAIN\group`,
 a local group (`Vitrine-Auditors`, `.\Vitrine-Auditors`, `COMPUTER\group`, also with Entra accounts or groups as members –
@@ -36,7 +36,9 @@ confirmation – group changes take effect at the next confirmation.
 **Opening the settings** with `Security.SettingsAdminOnly` on: if the Windows session user is a configuration
 administrator, the settings open directly (as before for administrators). Otherwise Vitrine asks for a sign-in
 ("Administrator required") and accepts a configuration administrator or an auditor. An auditor gets the settings
-**read-only**: only the page *Audit log* (verify, open folder, authorization report), all switches locked, no *Save*.
+**read-only**, with three pages: *Audit log* (log report, authorization report, verify chain, open folder), *Security
+keys* and *About*. All settings on them are locked, and there is no *Save*. The list of security keys appears only if the
+Windows account of the session has one of the roles for it (VIT-0427).
 
 **Settings and the lock** (since 1.0.1). If the workstation locks while the settings are open and **another person**
 unlocks, the settings stay open only if that person may open them the same way – a configuration administrator, or an

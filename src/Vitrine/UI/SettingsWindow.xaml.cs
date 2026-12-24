@@ -353,14 +353,15 @@ public partial class SettingsWindow : Window, IThemedWindow
     }
 
     /// <summary>
-    /// Prüfer: nur die Seite Protokoll, nichts änderbar (Schalter der Seite gesperrt, Speichern ausgeblendet).
+    /// Prüfer: Protokoll, Liste der Sicherheitsschlüssel (die zeigt der Dienst nur bestimmten Rollen, VIT-0427) und Info, nichts
+    /// änderbar (Schalter gesperrt, Speichern ausgeblendet).
     /// </summary>
     private void ApplyAccess()
     {
         if (_access != SettingsAccess.AuditOnly) return;
         foreach (var nav in new[] { NavHome, NavLock, NavUnlock, NavLook, NavSecurity, NavRoles, NavEntra, NavIntegration })
             nav.Visibility = Visibility.Collapsed;
-        foreach (var card in FindChildren<SettingCard>(PageAudit)) card.IsEnabled = false;
+        foreach (var card in FindChildren<SettingCard>(PageAudit).Concat(FindChildren<SettingCard>(PageKeys))) card.IsEnabled = false;
         SaveButton.Visibility = DiscardButton.Visibility = Visibility.Collapsed;
         _dirtyTimer.Stop();
         ShowPage("audit");
