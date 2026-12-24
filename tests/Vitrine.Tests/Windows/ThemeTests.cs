@@ -156,6 +156,19 @@ internal static class WpfHost
 
     public static void Run(Action action) => Ui.Value.Invoke(action);
 
+    /// <summary>Farben und Stile wie in App.xaml, bevor ein Fenster der App entsteht (auf dem UI-Thread).</summary>
+    public static void UseAppResources()
+    {
+        ThemeManager.SetDark(false);
+        var merged = Application.Current.Resources.MergedDictionaries;
+        if (merged.Any(d => d.Contains("UiFont"))) return;
+        // Ohne eigene Quelle, sonst zählte ThemeTests es zu den Farbschemata
+        merged.Add(new ResourceDictionary
+        {
+            MergedDictionaries = { new ResourceDictionary { Source = new Uri("pack://application:,,,/Vitrine;component/UI/Theme/Controls.xaml") } },
+        });
+    }
+
     /// <summary>Auf dem UI-Thread beginnen; Fortsetzungen nach await laufen wieder dort, wie in einem Klick-Handler.</summary>
     public static Task RunAsync(Func<Task> action) => Ui.Value.InvokeAsync(action).Task.Unwrap();
 }

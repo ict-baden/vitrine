@@ -44,29 +44,30 @@
                 </Grid>
             </Border>
 
-            <Button Margin="14,12,14,0" Height="44" Style="{StaticResource AccentButton}" Click="Lock_Click" HorizontalContentAlignment="Center">
+            <!-- Fluent macht Knöpfe nur so groß wie ihren Inhalt; hier füllen sie die Zeile, und die Kacheln sind gleich groß -->
+            <Button x:Name="LockButton" Margin="14,12,14,0" Height="44" Style="{StaticResource AccentButton}" Click="Lock_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <TextBlock x:Name="LockText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Button>
 
-            <UniformGrid Rows="1" Margin="14,8,14,0">
-                <Button Margin="0,0,4,0" MinHeight="56" Click="Blank_Click">
+            <UniformGrid x:Name="Tiles" Rows="1" Margin="10,8,10,0">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="Blank_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_LockBlank}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Margin="4,0,4,0" MinHeight="56" Click="Log_Click">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="Log_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_Log}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" TextAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Margin="4,0,0,0" MinHeight="56" Click="About_Click">
+                <Button Margin="4,0" MinHeight="56" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="About_Click">
                     <StackPanel>
                         <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
                         <TextBlock Text="{ui:T Tray_About}" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
