@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Vitrine.Tests.TestSupport;
 using Vitrine.UI.Theme;
 
 namespace Vitrine.Tests.Windows;
@@ -171,4 +172,15 @@ internal static class WpfHost
 
     /// <summary>Auf dem UI-Thread beginnen; Fortsetzungen nach await laufen wieder dort, wie in einem Klick-Handler.</summary>
     public static Task RunAsync(Func<Task> action) => Ui.Value.InvokeAsync(action).Task.Unwrap();
+
+    /// <summary>
+    /// Wie <see cref="RunAsync(Func{Task})"/>, aber der ganze UI-Thread hat diese Sprache, wie in der App. Ein <see cref="UiCulture"/> im
+    /// Test gilt nur für den Test selbst: Zeitgeber der Fenster ruft WPF in der Grundsprache des Threads auf.
+    /// </summary>
+    public static async Task RunAsync(string language, Func<Task> action)
+    {
+        var culture = Ui.Value.Invoke(() => new UiCulture(language));
+        try { await RunAsync(action); }
+        finally { Ui.Value.Invoke(culture.Dispose); }
+    }
 }

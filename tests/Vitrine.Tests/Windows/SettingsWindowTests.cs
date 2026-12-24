@@ -374,9 +374,8 @@ public sealed class SettingsWindowTests
     [InlineData("es")]
     [InlineData("fr")]
     [InlineData("zh-Hans")]
-    public Task Meldung_der_Fussleiste_ist_ganz_zu_lesen(string language) => WpfHost.RunAsync(async () =>
+    public Task Meldung_der_Fussleiste_ist_ganz_zu_lesen(string language) => WpfHost.RunAsync(language, async () =>
     {
-        using var _ = new UiCulture(language);
         using var setup = new Setup();
         var w = setup.Open();
         w.ShowActivated = w.ShowInTaskbar = false;
@@ -387,6 +386,11 @@ public sealed class SettingsWindowTests
         Edit(w).Lock.IdleMinutes = 17;
         setup.Policy["Security.ExitRequiresAdmin"] = 0;
         await setup.ReloadAsync(w);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(Loc.T("Footer_ConfigReloadedUnsaved"), w.FooterText.Text);
+        // Alle 600 ms schreibt auch der Zeitgeber des Fensters die Meldung neu; auf einem langsamen Rechner war er schon hier dran
+        w.FooterText.Text = "";
+        for (int i = 0; i < 200 && w.FooterText.Text.Length == 0; i++) await Task.Delay(50);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Assert.Equal(Loc.T("Footer_ConfigReloadedUnsaved"), w.FooterText.Text);
         var text = w.FooterText.TransformToAncestor(w).TransformBounds(new Rect(w.FooterText.RenderSize));
