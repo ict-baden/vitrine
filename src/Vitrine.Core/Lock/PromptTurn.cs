@@ -6,20 +6,33 @@ namespace Vitrine.Core.Lock;
 /// Anmeldeverfahren verfügbar sind, und das dauert. In dieser Zeit kam eine zweite Anfrage durch, und es gab zwei Dialoge;
 /// wurde inzwischen gesperrt, erschien der Dialog über der Sperre (Prüfung vom 2026-12-23). Der Platz ist deshalb schon
 /// während der Vorbereitung vergeben, und vor dem Anzeigen wird noch einmal geprüft.
-/// Der Entsperr-Dialog hat Vorrang: Er verdrängt jede andere Anfrage, sonst könnte eine hängende das Entsperren aufhalten.
-/// Nur vom UI-Thread benutzt.
+/// Der Entsperr-Dialog hat Vorrang und verdrängt jede andere Anfrage. Und eine Vorbereitung, die hängt (Windows Hello antwortet
+/// nicht), hält den Platz höchstens <see cref="PrepareLimit"/>: Danach nimmt ihn die nächste Taste, sonst ließe sich nicht mehr
+/// entsperren. Nur vom UI-Thread benutzt.
 /// </summary>
-public sealed class PromptTurn
+/// <param name="time">Uhr für <see cref="PrepareLimit"/> (in Tests eine Attrappe).</param>
+public sealed class PromptTurn(TimeProvider? time = null)
 {
-    private sealed class Holder(bool unlock)
+    /// <summary>So lange hält eine Anfrage den Platz, bevor ihr Dialog offen ist.</summary>
+    public static readonly TimeSpan PrepareLimit = TimeSpan.FromSeconds(5);
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    private sealed class Holder(bool unlock, long since)
     {
         public bool Unlock { get; } = unlock;
+        public long Since { get; } = since;
+        public bool Shown { get; set; }
     }
 
     private Holder? _current;
 
     /// <summary>Ein Dialog ist offen oder in Vorbereitung.</summary>
     public bool Busy => _current is not null;
+
+    /// <summary>Darf eine neue Anfrage den Platz haben?</summary>
+    private bool Free(bool unlock) => _current is not { } other || (unlock && !other.Unlock)
+        || (!other.Shown && _time.GetElapsedTime(other.Since) > PrepareLimit);
 
     /// <param name="unlock">Entsperr-Dialog; wartet nur auf einen anderen Entsperr-Dialog.</param>
     /// <param name="allowed">Darf der Dialog gerade erscheinen (Sperrzustand)? Vor und nach der Vorbereitung gefragt.</param>
@@ -29,12 +42,18 @@ public sealed class PromptTurn
     public async Task<TResult?> ShowAsync<TPrepared, TResult>(bool unlock, Func<bool> allowed, Func<Task<TPrepared>> prepare,
         Func<TPrepared, Task<TResult?>> show) where TResult : class
     {
-        if (!allowed() || (_current is { } other && (!unlock || other.Unlock))) return null;
-        var mine = _current = new Holder(unlock);
+        if (!allowed() || !Free(unlock)) return null;
+        var mine = _current = new Holder(unlock, _time.GetTimestamp());
         try
         {
             var prepared = await prepare();
-            return ReferenceEquals(_current, mine) && allowed() ? await show(prepared) : null;
+            // Beim Entsperren gewinnt, wer zuerst fertig ist: Ist die Abfrage nur langsam, verdrängte sonst jede weitere Taste
+            // den Dialog, der gerade erscheinen könnte
+            bool first = ReferenceEquals(_current, mine) || (unlock && _current is { Unlock: true, Shown: false });
+            if (!first || !allowed()) return null;
+            _current = mine;
+            mine.Shown = true;
+            return await show(prepared);
         }
         finally
         {

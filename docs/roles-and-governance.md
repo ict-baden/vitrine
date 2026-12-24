@@ -42,8 +42,8 @@ administrator, the settings open directly (as before for administrators). Otherw
 unlocks, the settings stay open only if that person may open them the same way – a configuration administrator, or an
 auditor for the read-only view. From then on, that person is the `Actor` of saved changes. For everyone else, also after
 unlocking with the shared unlock password, the settings close and unsaved changes are lost. The same person keeps the
-window, whatever sign-in method was used. After another person has unlocked, the settings no longer open without a
-sign-in just because the Windows session user is a configuration administrator. With `Security.SettingsAdminOnly` off
+window, whatever sign-in method was used. After another person has unlocked, or someone with the shared unlock password,
+the settings no longer open without a sign-in just because the Windows session user is a configuration administrator. With `Security.SettingsAdminOnly` off
 the window stays open, and only the `Actor` changes.
 
 **Exiting** with `Security.ExitRequiresAdmin` on needs a configuration administrator, as before always with a sign-in.
