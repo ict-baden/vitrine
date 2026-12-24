@@ -138,6 +138,62 @@ public sealed class AuditDeliveryTests
     }
 
     [Fact]
+    public void Eintrag_wird_auf_die_Grenzen_des_Dienstes_gekürzt()
+    {
+        // 70.000 Zeichen als Benutzername am Sperrbildschirm: Die Zeile war zu lang für die Pipe des Dienstes
+        var e = Draft(AuditEventType.UnlockFailed, new string('d', 9000)) with
+        {
+            Actor = new string('x', 70_000), Data = new() { ["code"] = "VIT-0101", ["displayName"] = new string('y', 70_000), ["leer"] = " " },
+        };
+        var o = JsonNode.Parse(AuditOutbox.WriteRequest(7, e))!;
+        Assert.Equal(new string('x', 500), (string)o["actor"]!);
+        Assert.Equal(new string('d', 4000), (string)o["detail"]!);
+        Assert.Equal("VIT-0101", (string)o["data"]!["code"]!);
+        Assert.Equal(500, ((string)o["data"]!["displayName"]!).Length);
+        Assert.Null(o["data"]!["leer"]);
+        Assert.Null(o["data"]!["truncated"]);
+        // Kein halbes Zeichen am Ende
+        Assert.Equal(new string('x', 499), AuditLimits.Text(new string('x', 499) + "\U0001F512", 500));
+    }
+
+    [Fact]
+    public void Anfrage_bleibt_unter_der_Grenze_auch_wenn_jedes_Zeichen_sechs_braucht()
+    {
+        // Der Serialisierer schreibt „ä“ als \u00E4: 32 Werte zu 500 Zeichen sind dann 96.000
+        var data = Enumerable.Range(0, 32).ToDictionary(i => $"{i:00}{new string('ü', 62)}", _ => new string('ä', 500));
+        var e = Draft(AuditEventType.ConfigChanged, new string('ö', 4000)) with { Actor = new string('ß', 500), Method = new string('é', 500), Data = data };
+        var line = AuditOutbox.WriteRequest(7, e);
+        Assert.InRange(line.Length, 1, AuditBroker.MaxLineLength);
+        var o = JsonNode.Parse(line)!;
+        Assert.Equal(4000, ((string)o["detail"]!).Length);
+        // Alle Schlüssel bis auf den letzten, dafür das Kennzeichen; die Werte gekürzt
+        Assert.Equal("true", (string)o["data"]!["truncated"]!);
+        Assert.Equal(32, o["data"]!.AsObject().Count);
+        Assert.StartsWith("ääää", (string)o["data"]![data.Keys.First()]!);
+    }
+
+    [Fact]
+    public void Abonnenten_bekommen_den_Eintrag_wie_er_im_Protokoll_steht()
+    {
+        var box = Outbox();
+        AuditEntry? sent = null;
+        var line = box.Add(Draft(AuditEventType.UnlockFailed) with { Actor = "a\nb" + new string('x', 1000) }, e => sent = e)!;
+        var ack = box.Acknowledge(Ok(IdOf(line), 1));
+        ack.Committed!(ack.Entry!);
+        Assert.Equal((string)JsonNode.Parse(line)!["actor"]!, sent!.Actor);
+        Assert.Equal(500, sent.Actor!.Length);
+    }
+
+    [Fact]
+    public void Eingabefelder_am_Sperrbildschirm_sind_begrenzt()
+    {
+        var xaml = File.ReadAllText(Path.Combine(RepoPaths.Root, "src/Vitrine/UI/UnlockWindow.xaml"));
+        var fields = System.Text.RegularExpressions.Regex.Matches(xaml, @"<(TextBox|PasswordBox)\b[^>]*>").Select(m => m.Value).ToList();
+        Assert.Equal(3, fields.Count);
+        Assert.All(fields, f => Assert.Matches(@"\bMaxLength=""\d+""", f));
+    }
+
+    [Fact]
     public void Bestätigte_Einträge_verlassen_die_Warteschlange_mit_Nummer_und_Hash()
     {
         var box = Outbox();

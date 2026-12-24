@@ -283,10 +283,13 @@ public sealed class AuditLink : IAuditForwarder, IDisposable
             if (_connection is not { } c) return null;
             id = _outbox.NextId();
             req["id"] = id;
+            var line = req.ToJsonString();
+            // Zu lang für den Dienst (z. B. Angaben eines Plugins): Er beendete die Verbindung und mit ihr alle anderen Anfragen
+            if (line.Length > AuditBroker.MaxLineLength) return null;
             _requests[id] = tcs;
             try
             {
-                if (!c.Outgoing.TryAdd(req.ToJsonString())) { _requests.Remove(id); return null; }
+                if (!c.Outgoing.TryAdd(line)) { _requests.Remove(id); return null; }
             }
             catch (InvalidOperationException) { _requests.Remove(id); return null; } // Verbindung gerade beendet
         }

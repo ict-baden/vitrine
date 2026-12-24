@@ -132,6 +132,61 @@ public sealed class AuditPipeTests : IDisposable
     }
 
     [Fact]
+    public async Task Überlanger_Benutzername_hält_das_Protokoll_nicht_an()
+    {
+        // Jeder kann ihn am Sperrbildschirm einfügen. Vorher: Verbindung zu, gleiche Zeile bei jeder neuen Verbindung zuerst –
+        // kein weiterer Eintrag, keine Signatur, keine Meldung
+        StartServer(Environment.ProcessPath!);
+        using var link = Link();
+        var app = new AuditLog(new AuditSettings { Directory = _dir.Path, EventLog = false }, "operator");
+        app.UseForwarder(link);
+        link.Start();
+        app.Write(AuditEventType.UnlockFailed, new string('x', 70_000), "windows", "VIT-0101");
+        app.Write(AuditEventType.Unlocked, "operator", "windows");
+        await WaitUntil(() => link.Pending == 0);
+        Assert.True(link.Pending == 0, $"pending {link.Pending}, server: {Errors()}");
+        var entries = LogText().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => AuditLog.Parse(l)!).ToList();
+        Assert.Equal(new string('x', 500), entries.Single(e => e.Event == AuditEventType.UnlockFailed).Actor);
+        Assert.Contains(entries, e => e.Event == AuditEventType.Unlocked);
+        Assert.NotNull(await link.ChallengeAsync()); // Signaturen gehen weiter
+        Assert.Empty(Errors());
+    }
+
+    [Fact]
+    public async Task Zu_lange_Anfrage_beendet_nicht_die_Verbindung_der_App()
+    {
+        StartServer(Environment.ProcessPath!);
+        using var link = Link();
+        var lost = false;
+        link.StateChanged += connected => { if (!connected) Volatile.Write(ref lost, true); };
+        link.Start();
+        await WaitUntil(() => link.Connected);
+        Assert.Equal(ErrorCodes.AuditServiceUnavailable, (await link.VerifyEntraAsync(new string('x', AuditBroker.MaxLineLength))).ErrorCode);
+        Assert.NotNull(await link.ChallengeAsync());
+        Assert.False(Volatile.Read(ref lost));
+        Assert.Empty(Errors());
+    }
+
+    [Fact]
+    public async Task Zu_lange_Zeile_meldet_der_Dienst_und_antwortet_mit_Code()
+    {
+        StartServer(Environment.ProcessPath!);
+        for (int i = 0; i < 2; i++)
+        {
+            await using var pipe = AuditPipe.OpenClient(_pipe);
+            await pipe.ConnectAsync(5000);
+            using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+            // Mehr passt in den Puffer der Pipe nicht, solange der Dienst nicht liest: nicht auf das Ende des Schreibens warten
+            var write = pipe.WriteAsync(new byte[AuditBroker.MaxLineLength + 1]).AsTask();
+            var answer = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Contains(ErrorCodes.PipeRequestTooLong, answer, StringComparison.Ordinal);
+            try { await write; } catch (IOException) { }
+        }
+        // Einmal je Ursache, nicht bei jedem Versuch
+        lock (_serverErrors) Assert.StartsWith(ErrorCodes.AuditPipeFailed, Assert.Single(_serverErrors));
+    }
+
+    [Fact]
     public async Task Ohne_Dienst_gepufferte_Einträge_kommen_an_sobald_er_da_ist()
     {
         using var link = Link();

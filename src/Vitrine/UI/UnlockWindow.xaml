@@ -65,10 +65,11 @@
                     <StackPanel x:Name="CredentialPanel" Margin="0,18,0,0">
                         <StackPanel x:Name="UserRow">
                             <TextBlock x:Name="UserLabel" Text="{ui:T Prompt_UserName}" Style="{StaticResource Caption}" Margin="2,0,0,6"/>
-                            <TextBox x:Name="UserBox" AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}"/>
+                            <!-- Grenzen: Am Sperrbildschirm tippt jeder; längere Namen und Kennwörter kennt Windows nicht (Kennwort mit Reserve für Plugins) -->
+                            <TextBox x:Name="UserBox" MaxLength="256" AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}"/>
                         </StackPanel>
                         <TextBlock x:Name="SecretLabel" Text="{ui:T Prompt_Password}" Style="{StaticResource Caption}" Margin="2,12,0,6"/>
-                        <PasswordBox x:Name="SecretBox" AutomationProperties.LabeledBy="{Binding ElementName=SecretLabel}"/>
+                        <PasswordBox x:Name="SecretBox" MaxLength="1024" AutomationProperties.LabeledBy="{Binding ElementName=SecretLabel}"/>
                     </StackPanel>
 
                     <Border x:Name="ExternalPanel" Margin="0,18,0,0" CornerRadius="8" Padding="16,14"

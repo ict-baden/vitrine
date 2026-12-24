@@ -104,6 +104,8 @@ public sealed class AuditOutbox
     /// <summary>Eintrag einreihen. Anfragezeile zum sofortigen Senden, null wenn die Warteschlange voll ist (VIT-0318).</summary>
     public string? Add(AuditEntry draft, Action<AuditEntry>? committed)
     {
+        // Gleich so, wie ihn der Dienst einträgt: Die Abonnenten der Schnittstelle bekommen dieselben Werte
+        draft = AuditLimits.Apply(draft);
         lock (_gate)
         {
             if (_writes.Count >= MaxBuffered)
@@ -219,8 +221,23 @@ public sealed class AuditOutbox
     /// <summary>Ist gerade ein Zustellproblem gemeldet (Einstellungen)?</summary>
     public bool Reported { get { lock (_gate) return _reported; } }
 
-    /// <summary>Anfragezeile „write“ für einen Eintrag (Format der Protokoll-Pipe, <see cref="Service.AuditBroker"/>).</summary>
+    /// <summary>
+    /// Anfragezeile „write“ für einen Eintrag (Format der Protokoll-Pipe, <see cref="Service.AuditBroker"/>), nie länger als
+    /// <see cref="Service.AuditBroker.MaxLineLength"/>: Eine zu lange Zeile beendete die Verbindung, und weil der Eintrag
+    /// unbestätigt blieb, stand er bei jeder neuen Verbindung wieder vorn – danach kam kein Eintrag und keine Signatur mehr
+    /// durch. Die Grenzen je Feld allein genügen nicht, ein Zeichen kann als \uXXXX sechs brauchen: Dann werden die Werte in
+    /// Data weiter gekürzt (<see cref="AuditLimits.Truncated"/>).
+    /// </summary>
     public static string WriteRequest(long id, AuditEntry e)
+    {
+        string line;
+        int maxValue = AuditLimits.Field;
+        while ((line = WriteRequestLine(id, AuditLimits.Apply(e, maxValue))).Length > Service.AuditBroker.MaxLineLength && maxValue > 1)
+            maxValue /= 2;
+        return line;
+    }
+
+    private static string WriteRequestLine(long id, AuditEntry e)
     {
         var req = new JsonObject
         {

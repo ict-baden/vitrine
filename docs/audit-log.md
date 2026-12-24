@@ -97,9 +97,14 @@ Vitrine uses the standard escaping of .NET's JSON serializer: non-ASCII characte
 | `code` | error code of a failed attempt, e.g. `VIT-0101` |
 | `reason`, `meaning`, `requester` | signatures: as requested through the [interface](interface.md#electronic-signature) |
 | `clientProcess` | granted signatures: the process connected to the pipe, e.g. `lims.exe (PID 1234)` |
+| `truncated` | `"true"` if Vitrine had to shorten the values in `Data` further than described below, so that the entry fits into one request to the service |
 | `key`, `fingerprint`, `publicKey` | `AuditFormatSwitched` and `AuditKeyRotated`: ID, SHA-256 fingerprint and public key (SubjectPublicKeyInfo, Base64) of the key that signs from here on |
 
 Plugins can add further keys through `AuthOutcome.Details`.
+
+**Length limits** (format 3): `Actor`, `Method` and each value in `Data` hold at most 500 characters, `Detail` 4,000,
+`Data` 32 entries with keys of up to 64 characters. Longer texts are cut off and control characters replaced by spaces –
+Vitrine does this before it sends the entry, the service again before it writes it.
 
 ## Events
 

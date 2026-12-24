@@ -107,6 +107,17 @@ internal sealed class AuditServer(AuditBroker broker, string exe, Action<string>
                 await writer.WriteLineAsync(answer.ToJsonString().AsMemory(), ct).ConfigureAwait(false);
             }
         }
+        // Eine IOException wie eine abgebrochene Verbindung, aber nicht still: Kommt die Zeile immer wieder, kommt nichts anderes durch
+        catch (LineTooLongException)
+        {
+            Report("pipe|toolong", $"{ErrorCodes.AuditPipeFailed} audit pipe client PID {pid}: request longer than {AuditBroker.MaxLineLength} characters, connection closed");
+            try
+            {
+                await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true);
+                await writer.WriteLineAsync(AuditBroker.TooLong().ToJsonString().AsMemory(), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException) { }
+        }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException) { }
         // Alles andere nicht still verschlucken (vorher endete die Aufgabe unbeobachtet, und die App pufferte endlos)
         catch (Exception ex)

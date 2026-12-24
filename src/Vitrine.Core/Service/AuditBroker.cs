@@ -154,7 +154,7 @@ public sealed class AuditBroker
             Session = e.Client?.Session,
             Actor = e.Actor,
             Method = FidoProtocol.MethodId,
-            Detail = e.Detail.Length > 4000 ? e.Detail[..4000] : e.Detail,
+            Detail = e.Detail.Length > AuditLimits.Detail ? e.Detail[..AuditLimits.Detail] : e.Detail,
             Data = e.Data,
         });
 
@@ -191,6 +191,10 @@ public sealed class AuditBroker
         }
     }
 
+    /// <summary>Antwort auf eine Anfrage über <see cref="MaxLineLength"/>; ohne <c>id</c>, gelesen wurde sie nicht.</summary>
+    public static JsonObject TooLong() =>
+        Error(null, ErrorCodes.PipeRequestTooLong, $"Request longer than {MaxLineLength} characters");
+
     // ================= write =================
 
     private JsonObject Write(AuditClient client, JsonObject req, long? id)
@@ -216,7 +220,7 @@ public sealed class AuditBroker
             Session = client.Session,
             Actor = Field(req, "actor"),
             Method = Field(req, "method"),
-            Detail = Field(req, "detail", 4000),
+            Detail = Field(req, "detail", AuditLimits.Detail),
             Data = DataOf(req["data"]),
             ClientTime = clientTime,
         });
@@ -752,26 +756,9 @@ public sealed class AuditBroker
     private static string? Str(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     /// <summary>Textfeld der App: Steuerzeichen entfernt, gekürzt; leer = null.</summary>
-    private static string? Field(JsonObject o, string name, int max = PipeProtocol.MaxFieldLength) => Clean(Str(o, name), max);
-
-    private static string? Clean(string? s, int max)
-    {
-        var c = PipeProtocol.Clean(s);
-        if (string.IsNullOrEmpty(c)) return null;
-        return c.Length > max ? c[..max] : c;
-    }
+    private static string? Field(JsonObject o, string name, int max = AuditLimits.Field) => AuditLimits.Text(Str(o, name), max);
 
     /// <summary>Data der App: höchstens 32 Einträge, Schlüssel und Werte bereinigt.</summary>
-    private static Dictionary<string, string>? DataOf(JsonNode? node)
-    {
-        if (node is not JsonObject o) return null;
-        var d = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (k, v) in o)
-        {
-            if (d.Count >= 32) break;
-            if (Clean(k, 64) is not { } key || v is not JsonValue jv || !jv.TryGetValue<string>(out var text)) continue;
-            if (Clean(text, PipeProtocol.MaxFieldLength) is { } value) d[key] = value;
-        }
-        return d.Count == 0 ? null : d;
-    }
+    private static Dictionary<string, string>? DataOf(JsonNode? node) =>
+        node is JsonObject o ? AuditLimits.Data(o.Select(p => KeyValuePair.Create(p.Key, Str(o, p.Key)))) : null;
 }
