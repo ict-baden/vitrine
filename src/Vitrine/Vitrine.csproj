@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\vitrine.ico</ApplicationIcon>
     <!-- Nach 0.5.1 kam 1.0.1; 1.0.0 nie verwenden (installer/Package.wxs). Den Teststand nennt docs/limitations.md, nicht die
          Versionsnummer. CI-Builds hängen -ci.<Lauf> an. -->
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Description>Transparent screen lock for Windows</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- DOTNET_STARTUP_HOOKS lädt sonst fremden Code in die echte Vitrine.exe, noch vor Main; der Dienst erkennt die App am
