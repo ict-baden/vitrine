@@ -31,7 +31,6 @@ public sealed class InputBlocker : IDisposable
     private const uint VK_TAB = 0x09, VK_ESCAPE = 0x1B, VK_F4 = 0x73, VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_APPS = 0x5D;
     private const uint VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12;
     private const uint VK_LSHIFT = 0xA0, VK_RSHIFT = 0xA1, VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3, VK_LMENU = 0xA4, VK_RMENU = 0xA5;
-    private const uint WM_KEYUP = 0x0101, WM_SYSKEYUP = 0x0105;
 
     private readonly ConcurrentDictionary<uint, string?> _procPaths = new();
     private readonly ConcurrentDictionary<uint, uint> _parents = new();
@@ -58,6 +57,9 @@ public sealed class InputBlocker : IDisposable
     // Modifikatoren selbst mitzählen – GetAsyncKeyState sieht verschluckte Tasten nicht.
     private volatile bool _ctrl, _alt, _shift, _win;
     private uint _hotMods, _hotVk;
+
+    /// <summary>Tasten, die Windows für gedrückt hält; ihr Loslassen geht durch. Nur Hook-Thread (und Tests ohne Hook).</summary>
+    internal Core.Lock.KeyReleaseTracker Keys { get; } = new();
 
     public InputBlocker()
     {
@@ -126,6 +128,7 @@ public sealed class InputBlocker : IDisposable
             {
                 _threadId = Native.GetCurrentThreadId();
                 Install();
+                Keys.Begin(PressedKeys());
                 bool wanted = true;
                 ready.Set();
                 while (Native.GetMessage(out var msg, 0, 0, 0) > 0)
@@ -136,7 +139,12 @@ public sealed class InputBlocker : IDisposable
                         case WM_APP_REHOOK when wanted: Rehook(); break;
                         case WM_APP_HOOK:
                             wanted = true;
-                            if (_kbHook != 0 || _msHook != 0) Rehook(); else Install();
+                            if (_kbHook != 0 || _msHook != 0) Rehook();
+                            else
+                            {
+                                Install();
+                                Keys.Begin(PressedKeys());
+                            }
                             try { Volatile.Read(ref _hookDone)?.Set(); }
                             catch (ObjectDisposedException) { } // Warten schon abgelaufen
                             break;
@@ -200,6 +208,18 @@ public sealed class InputBlocker : IDisposable
         var ms = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _msProc, hMod, 0);
         if (kb != 0) { _kbHook = kb; if (oldKb != 0) Native.UnhookWindowsHookEx(oldKb); }
         if (ms != 0) { _msHook = ms; if (oldMs != 0) Native.UnhookWindowsHookEx(oldMs); }
+        // Hatte Windows den alten Hook entfernt, kamen Tasten an ihm vorbei an
+        Keys.Add(PressedKeys());
+    }
+
+    /// <summary>
+    /// Tasten, die Windows gerade für gedrückt hält (ohne Maustasten). Direkt nach dem Setzen des Hooks auf seinem Thread
+    /// aufrufen: Spätere Ereignisse warten, bis dessen Nachrichtenschleife weiterläuft, es geht also keines verloren.
+    /// </summary>
+    private static IEnumerable<uint> PressedKeys()
+    {
+        for (int vk = 0x08; vk <= 0xFE; vk++)
+            if ((Native.GetAsyncKeyState(vk) & 0x8000) != 0) yield return (uint)vk;
     }
 
     private void Uninstall()
@@ -215,37 +235,43 @@ public sealed class InputBlocker : IDisposable
         var k = Marshal.PtrToStructure<Native.KBDLLHOOKSTRUCT>(lParam);
         int msg = (int)wParam;
         bool down = msg is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN;
-        TrackModifier(k.vkCode, down);
+        return PassKey(k.vkCode, down, _mode) ? Native.CallNextHookEx(_kbHook, nCode, wParam, lParam) : 1;
+    }
 
-        var mode = _mode;
-        if (mode == BlockMode.Off) return Native.CallNextHookEx(_kbHook, nCode, wParam, lParam);
+    /// <summary>
+    /// Geht dieses Tastenereignis an Windows weiter? Das Loslassen einer Taste, die Windows für gedrückt hält, immer – auch
+    /// gesperrt und bei Systemkürzeln: Der Hook läuft, bevor Windows den Zustand der Taste ändert, verschluckt bliebe sie
+    /// gedrückt. Danach die Regeln der Sperre (<see cref="AllowKey"/>).
+    /// </summary>
+    internal bool PassKey(uint vk, bool down, BlockMode mode)
+    {
+        TrackModifier(vk, down);
+        if (!down && Keys.Up(vk)) return true;
+        bool pass = AllowKey(vk, down, mode);
+        if (down) Keys.Down(vk, pass);
+        return pass;
+    }
+
+    private bool AllowKey(uint vk, bool down, BlockMode mode)
+    {
+        if (mode == BlockMode.Off) return true;
 
         // Hotkey während der Sperre erkennen (RegisterHotKey greift nicht, weil wir die Taste verschlucken)
-        if (down && _hotVk != 0 && k.vkCode == _hotVk && ModsMatch())
+        if (down && _hotVk != 0 && vk == _hotVk && ModsMatch())
         {
             Raise(ActivityKind.Hotkey);
-            return 1;
+            return false;
         }
 
         // Systemkürzel immer blockieren: Win, Alt+Tab, Alt+Esc, Strg+Esc, Alt+F4, Kontextmenü-Taste
-        if (k.vkCode is VK_LWIN or VK_RWIN or VK_APPS) return 1;
-        if (_alt && k.vkCode is VK_TAB or VK_ESCAPE or VK_F4) return 1;
-        if (_ctrl && k.vkCode == VK_ESCAPE) return 1;
+        if (vk is VK_LWIN or VK_RWIN or VK_APPS) return false;
+        if (_alt && vk is VK_TAB or VK_ESCAPE or VK_F4) return false;
+        if (_ctrl && vk == VK_ESCAPE) return false;
 
-        switch (mode)
-        {
-            case BlockMode.Locked:
-                if (down && !IsModifier(k.vkCode)) Raise(ActivityKind.Key);
-                return 1;
-
-            case BlockMode.Prompt:
-            case BlockMode.ExternalAuth:
-                if (IsAllowedWindow(Native.GetForegroundWindow(), mode))
-                    return Native.CallNextHookEx(_kbHook, nCode, wParam, lParam);
-                if (down && !IsModifier(k.vkCode)) Raise(ActivityKind.Key);
-                return 1;
-        }
-        return 1;
+        // Mit Dialog nur in ausdrücklich erlaubte Fenster, sonst gar nichts
+        if (mode != BlockMode.Locked && IsAllowedWindow(Native.GetForegroundWindow(), mode)) return true;
+        if (down && !IsModifier(vk)) Raise(ActivityKind.Key);
+        return false;
     }
 
     private nint MouseProc(int nCode, nint wParam, nint lParam)
