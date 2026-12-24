@@ -272,7 +272,7 @@ public partial class App : Application
         var cfg = _store.Current;
         string title = locked ? Loc.T("Status_Locked") : Loc.T("Status_Ready");
         string text = locked
-            ? Loc.F("Tray_LockedSince", _lock.LockedSince?.ToString("t", CultureInfo.CurrentCulture))
+            ? Loc.F("Tray_LockedSince", _lock.LockedSinceText)
             : Loc.F("Tray_HotkeyHint", Hotkey.Display(cfg.Lock.Hotkey)) +
               (cfg.Lock.IdleMinutes > 0 ? " " + Loc.F("Tray_IdleHint", cfg.Lock.IdleMinutes) : "");
         if (_triggers.HotkeyError is { } err) { title = Loc.T("Tray_HotkeyTaken"); text = err; }
@@ -289,7 +289,7 @@ public partial class App : Application
 
     /// <summary>„Verantwortlich: Name seit Uhrzeit“ für Infobereich und Übersicht; null, wenn niemand bekannt ist.</summary>
     public string? ResponsibleText() => _lock?.Responsibility.Current is { } p
-        ? Loc.F("Responsible_Since", p.Name, p.Since.ToLocalTime().ToString(p.Since.ToLocalTime().Date == DateTime.Today ? "t" : "g", CultureInfo.CurrentCulture))
+        ? Loc.F("Responsible_Since", p.Name, SinceText.Format(p.Since, DateTimeOffset.Now, CultureInfo.CurrentCulture))
         : null;
 
     /// <summary>Info-Fenster: für jeden, ohne Adminrechte (richtlinien/07).</summary>

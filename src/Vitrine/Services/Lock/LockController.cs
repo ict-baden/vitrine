@@ -77,7 +77,7 @@ public sealed class LockController : IDisposable
         };
         SignInWindow.BrowserProcessChanged += pid => _blocker.SetWebViewBrowser(pid);
         _topmostTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(500) };
-        _topmostTimer.Tick += (_, _) => HoldShield();
+        _topmostTimer.Tick += (_, _) => { HoldShield(); RefreshSinceText(); };
         _desk = new DesktopLockSession(_desktop);
         // Gesperrt alle 250 ms, entsperrt jede Sekunde (nur ein liegen gebliebener Sperr-Desktop wird dann verlassen)
         _guardTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(250) };
@@ -109,6 +109,9 @@ public sealed class LockController : IDisposable
 
     public LockStatus Status { get; private set; } = LockStatus.Unlocked;
     public DateTimeOffset? LockedSince { get; private set; }
+
+    /// <summary>„Gesperrt seit“ für die Oberfläche: Uhrzeit, ab dem nächsten Tag mit Datum.</summary>
+    public string LockedSinceText => SinceText.Format(LockedSince ?? DateTimeOffset.Now, DateTimeOffset.Now, CultureInfo.CurrentCulture);
     public string? LockedBy { get; private set; }
     public string? LastUnlockedBy { get; private set; }
 
@@ -282,7 +285,7 @@ public sealed class LockController : IDisposable
         if (Status == LockStatus.Locked) return;
         _visualOverride = visual;
         Status = LockStatus.Locked;
-        LockedSince = DateTimeOffset.Now;
+        LockedSince = _textsShown = DateTimeOffset.Now;
         LockedBy = trigger;
         // Eine noch laufende externe Anmeldung eines Signatur- oder Admin-Dialogs gilt für die Sperre nicht
         _externalFlow = false;
@@ -472,6 +475,18 @@ public sealed class LockController : IDisposable
     /// <summary>Was den Dialog wirklich öffnet: „nur Tastenkürzel“ nicht ohne brauchbares Kürzel (<see cref="UnlockTriggers"/>).</summary>
     private UnlockTrigger DialogTrigger => UnlockTriggers.Effective(Cfg.Unlock.Trigger, Hotkey.Parse(Cfg.Lock.Hotkey).Usable);
 
+    private DateTimeOffset _textsShown;
+
+    /// <summary>Nach Mitternacht gehört zum „Gesperrt seit“ auf den Abdeckungen das Datum (<see cref="SinceText.Outdated"/>).</summary>
+    private void RefreshSinceText()
+    {
+        if (Status != LockStatus.Locked || LockedSince is not { } since || !SinceText.Outdated(since, _textsShown, DateTimeOffset.Now)) return;
+        _textsShown = DateTimeOffset.Now;
+        var (title, hint) = OverlayTexts();
+        foreach (var o in _overlays) o.SetText(title, hint);
+        _host?.SetText(title, hint);
+    }
+
     private (string title, string hint) OverlayTexts()
     {
         string how = DialogTrigger switch
@@ -480,7 +495,7 @@ public sealed class LockController : IDisposable
             UnlockTrigger.HotkeyOnly => Loc.F("Overlay_HowHotkey", Hotkey.Display(Cfg.Lock.Hotkey)),
             _ => Loc.T("Overlay_HowAny"),
         };
-        var since = (LockedSince ?? DateTimeOffset.Now).ToString("t", CultureInfo.CurrentCulture);
+        var since = LockedSinceText;
         var msg = Cfg.Appearance.Message;
         return string.IsNullOrWhiteSpace(msg)
             ? (Loc.F("Overlay_Title", _session.DisplayName), Loc.F("Overlay_Hint", since, how))
@@ -728,7 +743,7 @@ public sealed class LockController : IDisposable
         {
             Kind = PromptKind.Unlock,
             Heading = _session.DisplayName,
-            SubHeading = Loc.F("Prompt_LockedSince", (LockedSince ?? DateTimeOffset.Now).ToString("t", CultureInfo.CurrentCulture), _session.MachineName),
+            SubHeading = Loc.F("Prompt_LockedSince", LockedSinceText, _session.MachineName),
             Reason = Loc.T("Prompt_ReasonUnlock"),
             Initials = _session.Initials,
             Methods = methods,

@@ -26,6 +26,8 @@ internal sealed class DesktopCurtainWindow : Window
     private readonly Hotkey _hotkey;
     private readonly Image _image = new() { Stretch = Stretch.Fill };
     private readonly TextBlock _stamp;
+    private readonly TextBlock _title;
+    private readonly TextBlock _hint;
     private readonly Border _pill;
     private readonly TranslateTransform _pillShift = new();
     private bool _allowClose;
@@ -51,16 +53,16 @@ internal sealed class DesktopCurtainWindow : Window
         Height = Math.Max(1, monitor.Bounds.Bottom - monitor.Bounds.Top);
 
         var dim = new Rectangle { Fill = Brushes.Black, Opacity = Math.Clamp(dimPercent, 0, 100) / 100.0, IsHitTestVisible = false };
-        var titleText = new TextBlock
+        _title = new TextBlock
         {
-            Text = title, Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
         };
-        var hintText = new TextBlock
+        _hint = new TextBlock
         {
-            Text = hint, Foreground = new SolidColorBrush(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), FontSize = 13,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), FontSize = 13,
             Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap,
-            Visibility = string.IsNullOrEmpty(hint) ? Visibility.Collapsed : Visibility.Visible,
         };
+        SetText(title, hint);
         var lockGlyph = new TextBlock
         {
             Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 20, Foreground = Brushes.White,
@@ -69,7 +71,7 @@ internal sealed class DesktopCurtainWindow : Window
         var pillContent = new DockPanel();
         DockPanel.SetDock(lockGlyph, Dock.Left);
         pillContent.Children.Add(lockGlyph);
-        pillContent.Children.Add(new StackPanel { Children = { titleText, hintText } });
+        pillContent.Children.Add(new StackPanel { Children = { _title, _hint } });
         _pill = new Border
         {
             Child = pillContent, CornerRadius = new CornerRadius(14), Padding = new Thickness(20, 12, 22, 12),
@@ -124,6 +126,13 @@ internal sealed class DesktopCurtainWindow : Window
     {
         _image.Source = frame;
         if (stamp is not null) _stamp.Text = stamp;
+    }
+
+    public void SetText(string title, string hint)
+    {
+        _title.Text = title;
+        _hint.Text = hint;
+        _hint.Visibility = string.IsNullOrEmpty(hint) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void Nudge()

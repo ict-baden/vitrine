@@ -113,6 +113,9 @@ public sealed class LockDesktopHost : IDisposable
         foreach (var c in _curtains) c.SetPreview(frames.GetValueOrDefault(c.Device), stamp);
     });
 
+    /// <summary>Hinweis auf den Abdeckungen neu setzen.</summary>
+    public void SetText(string title, string hint) => Post(() => { foreach (var c in _curtains) c.SetText(title, hint); });
+
     public void Nudge() => Post(() => { foreach (var c in _curtains) c.Nudge(); });
 
     /// <summary>Dialog bzw. Abdeckung nach vorn (nach dem Zurückschalten).</summary>
