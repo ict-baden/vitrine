@@ -290,6 +290,9 @@
   <data name="Error_VIT0014" xml:space="preserve">
     <value>La configuration n'a pas été appliquée : elle a été modifiée après l'approbation de l'administrateur.</value>
   </data>
+  <data name="Error_VIT0019" xml:space="preserve">
+    <value>Vitrine n'a pas démarré : arguments inconnus ou incomplets : {0}</value>
+  </data>
   <data name="Error_VIT0210" xml:space="preserve">
     <value>Un autre programme utilise déjà le nom de l'interface locale ; Vitrine ne propose donc pas l'interface.</value>
   </data>
@@ -398,8 +401,18 @@
   <data name="Info_CommandLine" xml:space="preserve">
     <value>Ligne de commande</value>
   </data>
-  <data name="Info_CommandLine_Desc" xml:space="preserve">
-    <value>Vitrine.exe [--lock | --settings | --verify-log fichier | --register-eventlog] · renommé en .scr : écran de veille</value>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>Vitrine.exe – démarrer dans la zone de notification
+--lock – verrouiller maintenant
+--settings – ouvrir les paramètres
+--verify-log &lt;fichier|dossier&gt; [--keys &lt;fichier&gt;] [--quiet] – vérifier le journal d'audit
+--export-audit-key [&lt;fichier&gt;] – clé publique du journal d'audit
+--rotate-audit-key – nouvelle clé pour le journal d'audit (en tant qu'administrateur)
+--register-eventlog – inscrire la source d'événements (en tant qu'administrateur)
+--authorization-report &lt;fichier&gt; [--quiet] – rapport d'autorisations en HTML ou CSV
+--screenshots &lt;dossier&gt; [--theme light|dark] – images de toutes les fenêtres avec des données d'exemple
+--help – cet aperçu
+Renommé en .scr : écran de veille</value>
   </data>
   <data name="Info_DeviceConfig" xml:space="preserve">
     <value>Configuration de l'appareil</value>

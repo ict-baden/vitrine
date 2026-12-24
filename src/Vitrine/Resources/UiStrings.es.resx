@@ -290,6 +290,9 @@
   <data name="Error_VIT0014" xml:space="preserve">
     <value>No se aplicó la configuración: se modificó después de que el administrador la aprobara.</value>
   </data>
+  <data name="Error_VIT0019" xml:space="preserve">
+    <value>Vitrine no se ha iniciado: argumentos desconocidos o incompletos: {0}</value>
+  </data>
   <data name="Error_VIT0210" xml:space="preserve">
     <value>Otro programa ya usa el nombre de la interfaz local, por lo que Vitrine no ofrece la interfaz.</value>
   </data>
@@ -398,8 +401,18 @@
   <data name="Info_CommandLine" xml:space="preserve">
     <value>Línea de comandos</value>
   </data>
-  <data name="Info_CommandLine_Desc" xml:space="preserve">
-    <value>Vitrine.exe [--lock | --settings | --verify-log archivo | --register-eventlog] · renombrado a .scr: protector de pantalla</value>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>Vitrine.exe – iniciar en el área de notificación
+--lock – bloquear ahora
+--settings – abrir la configuración
+--verify-log &lt;archivo|carpeta&gt; [--keys &lt;archivo&gt;] [--quiet] – comprobar el registro de auditoría
+--export-audit-key [&lt;archivo&gt;] – clave pública del registro de auditoría
+--rotate-audit-key – nueva clave para el registro de auditoría (como administrador)
+--register-eventlog – registrar el origen de eventos (como administrador)
+--authorization-report &lt;archivo&gt; [--quiet] – informe de autorizaciones en HTML o CSV
+--screenshots &lt;carpeta&gt; [--theme light|dark] – imágenes de todas las ventanas con datos de ejemplo
+--help – este resumen
+Renombrado a .scr: protector de pantalla</value>
   </data>
   <data name="Info_DeviceConfig" xml:space="preserve">
     <value>Configuración del dispositivo</value>

@@ -782,7 +782,7 @@
                             <Button Content="{ui:T Info_ReloadPolicy}" Click="ReloadPolicy_Click"/>
                         </ui:SettingCard>
                         <ui:SettingCard Glyph="&#xE756;" Header="{ui:T Info_CommandLine}" Tag="Below"
-                                        Description="{ui:T Info_CommandLine_Desc}">
+                                        Description="{ui:T Cli_Help}">
                             <TextBlock/>
                         </ui:SettingCard>
                     </StackPanel>

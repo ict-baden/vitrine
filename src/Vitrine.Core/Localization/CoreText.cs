@@ -48,6 +48,7 @@ public static class ErrorCodes
     public const string UnlockFallsBackToWindows = "VIT-0016";
     public const string UnlockRulesNeverMatch = "VIT-0017";
     public const string NobodyMayUnlock = "VIT-0018";
+    public const string CommandLineInvalid = "VIT-0019";
 
     // ---- Protokoll (CoreStrings) ----
     public const string LogLineUnreadable = "VIT-0020";

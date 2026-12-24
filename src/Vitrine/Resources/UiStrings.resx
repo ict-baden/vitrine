@@ -289,6 +289,9 @@
   <data name="Error_VIT0014" xml:space="preserve">
     <value>The configuration was not applied: it was changed after the administrator approved it.</value>
   </data>
+  <data name="Error_VIT0019" xml:space="preserve">
+    <value>Vitrine was not started: unknown or incomplete arguments: {0}</value>
+  </data>
   <data name="Error_VIT0210" xml:space="preserve">
     <value>Another program already uses the name of the local interface; Vitrine does not offer the interface.</value>
   </data>
@@ -397,8 +400,18 @@
   <data name="Info_CommandLine" xml:space="preserve">
     <value>Command line</value>
   </data>
-  <data name="Info_CommandLine_Desc" xml:space="preserve">
-    <value>Vitrine.exe [--lock | --settings | --verify-log file | --register-eventlog] · renamed to .scr: screen saver</value>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>Vitrine.exe – start in the notification area
+--lock – lock now
+--settings – open the settings
+--verify-log &lt;file|folder&gt; [--keys &lt;file&gt;] [--quiet] – check the audit log
+--export-audit-key [&lt;file&gt;] – public key of the audit log
+--rotate-audit-key – new key for the audit log (as administrator)
+--register-eventlog – register the event source (as administrator)
+--authorization-report &lt;file&gt; [--quiet] – authorization report as HTML or CSV
+--screenshots &lt;folder&gt; [--theme light|dark] – pictures of all windows with sample data
+--help – this overview
+Renamed to .scr: screen saver</value>
   </data>
   <data name="Info_DeviceConfig" xml:space="preserve">
     <value>Device configuration</value>

@@ -39,7 +39,7 @@ src/Vitrine.Core           Platform-neutral logic (net10.0):
   Audit/                   Audit log with SHA-256 hash chain
   Auth/                    Unlock rules, Entra claim checks, shared unlock password (PBKDF2)
   Config/                  Configuration model, layering with policies, schedule, user preferences
-  Integration/             Named-pipe protocol, bounded line reader
+  Integration/             Command line, named-pipe protocol, bounded line reader
   Localization/            Language selection, CoreStrings access, error codes VIT-xxxx
   Lock/                    Ctrl+Alt+Del restrictions with backup, failed-attempt rules, trigger identifiers
   Resources/               CoreStrings*.resx (en, de, es, fr, zh-Hans)

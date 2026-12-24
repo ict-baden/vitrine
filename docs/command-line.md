@@ -18,6 +18,7 @@ Vitrine.exe --rotate-audit-key                new key of the audit log (as admin
 Vitrine.exe --register-eventlog               register the event source (administrator)
 Vitrine.exe --authorization-report <file> [--quiet]   authorization report as HTML (+ CSV) or CSV
 Vitrine.exe --screenshots <folder> [--theme dark]   draw the documentation screenshots
+Vitrine.exe --help                            short reference
 Vitrine.scr /s | /c | /p                      screen saver mode (Vitrine.exe renamed to .scr)
 
 internal, started by Vitrine itself:
@@ -28,9 +29,10 @@ Vitrine.exe --agent [--lock]                  started by the service in a sessio
 Vitrine.exe --autostart                       started by an autostart entry (Run key)
 ```
 
-- Switches are not case-sensitive. A switch that needs a value (`--verify-log`, `--apply-config`, `--watchdog`, `--screenshots`) is ignored without one, and Vitrine starts normally.
-- Unknown switches are ignored without a message.
-- There is no `--help` or `--version`. Version and build are in the **About Vitrine** window ([Usage](usage.md#about-window-and-language)); Settings › About › *Command line* shows a short reference.
+- Switches are not case-sensitive.
+- **An unknown or incomplete call is an error** (since 1.0.1): Vitrine shows VIT-0019 with the short reference, does not start and ends with exit code **3**; with `--quiet` without a message. That covers misspelled switches, a missing value (`--verify-log` alone), a switch without the one it belongs to (`--keys` without `--verify-log`), and leftover arguments, for example from a path with spaces without quotation marks. Before, Vitrine ignored them and started normally – a misspelled `--verify-logs … --quiet` ended with exit code 0, like an intact log.
+- **A lock request still locks:** with `--lock` or `/s`, wrong further arguments do not stop the lock. They are written to the audit log (VIT-0019); if Vitrine is already running, the second start ends with exit code 3 instead.
+- `--help` and Settings › About › *Command line* show the short reference. There is no `--version`: version and build are in the **About Vitrine** window ([Usage](usage.md#about-window-and-language)).
 - Messages and dialogs appear in the language of the user interface; the audit log stays English.
 
 ## Starting and the running instance
@@ -45,7 +47,7 @@ Only **one instance runs per Windows session** (mutex `Local\ICT-Baden.Vitrine.S
 
 `lock` and `settings` are always accepted by the running instance, also when *Local interface (named pipe)* (`Integration.PipeEnabled`) is off. Opening the settings asks for an administrator when *Settings for administrators only* is on and the user is not one. While locked, the settings do not open.
 
-`--verify-log`, `--export-audit-key`, `--rotate-audit-key`, `--register-eventlog`, `--authorization-report`, `--apply-config`, `--watchdog` and `--screenshots` run on their own, also next to a running instance, and end when they are done.
+`--verify-log`, `--export-audit-key`, `--rotate-audit-key`, `--register-eventlog`, `--authorization-report`, `--apply-config`, `--watchdog`, `--screenshots` and `--help` run on their own, also next to a running instance, and end when they are done.
 
 ## Switches
 
@@ -100,6 +102,12 @@ Draws every window of the real application with sample data as PNG files: `setti
 
 This mode never locks, installs no keyboard or mouse hooks, and neither reads nor writes the real configuration or audit log; it works in a temporary folder that it deletes afterwards. Exit code **0**, or **1** on an error (written to standard error). Details: [Development](development.md).
 
+`--mica` in addition (for development only) shows the windows on the screen and copies them from there.
+
+### `--help`
+
+Shows all switches meant for use, in the language of the user interface. Exit code **0**.
+
 ### `--apply-config <file>` (internal)
 
 Full form: `--apply-config <file> --sha256 <hex>`. Used by the settings window to save when the user may not write `%ProgramData%\ICT-Baden\Vitrine`: Vitrine writes the configuration to a temporary file, computes its SHA-256 and starts itself elevated through UAC with both. The elevated process writes only if the SHA-256 of the file matches `<hex>` (hex, not case-sensitive) – so the temporary file in the user's folder cannot be swapped after the UAC prompt. Without `--sha256` or with a different checksum, nothing is written and *The configuration was not applied: it was changed after the administrator approved it. (VIT-0014)* appears. Then the file is checked; if it is not valid, nothing is written and *The configuration file is not valid: … (VIT-0008)* appears. When saving, Vitrine secures the folder and the folder above it if needed (owner Administrators; Administrators and SYSTEM full control, Users read), refuses junctions, writes a new file and makes Administrators its owner – see [Settings › File locations](settings.md#file-locations). Exit code **0** when saved, **1** otherwise; the settings window then shows *Saving failed: exit 1 (VIT-0006)* instead of *Saved*. The switch is internal; use `deploy\install.ps1 -Config` or a policy in your own scripts.
@@ -128,6 +136,8 @@ The watchdog process that Vitrine starts for itself when *Watchdog* (`Security.W
 
 ## Exit codes
 
+Exit code **3** always means an unknown or incomplete call (VIT-0019, since 1.0.1), see [Overview](#overview).
+
 | Switch | `0` | `1` | `2` |
 |---|---|---|---|
 | `--verify-log <file|folder>` | chain complete | – | changed, unreadable line, file not readable or missing |
@@ -138,7 +148,7 @@ The watchdog process that Vitrine starts for itself when *Watchdog* (`Security.W
 | `--apply-config <file> --sha256 <hex>` | saved | checksum wrong (VIT-0014), not valid (VIT-0008) or not saved | – |
 | `--screenshots <folder>` | all images drawn | error | – |
 
-Normal starts, `--lock` and `--settings` have no meaningful exit code.
+Apart from 3, normal starts, `--lock` and `--settings` have no meaningful exit code.
 
 ## Waiting for the result
 
@@ -151,7 +161,7 @@ echo %ERRORLEVEL%
 
 ```powershell
 $p = Start-Process "$env:ProgramFiles\Vitrine\Vitrine.exe" -ArgumentList '--verify-log', '"C:\ProgramData\ICT-Baden\Vitrine\Logs\audit-2026-10.jsonl"' -Wait -PassThru
-$p.ExitCode   # 0 = intact, 2 = changed
+$p.ExitCode   # 0 = intact, 2 = changed, 3 = call not understood
 ```
 
 ## Screen saver
@@ -217,7 +227,7 @@ $files = @(
 )
 foreach ($f in $files | Where-Object { Test-Path $_ }) {
     $p = Start-Process $exe -ArgumentList '--verify-log', "`"$f`"", '--quiet' -Wait -PassThru
-    '{0}  {1}' -f $(if ($p.ExitCode -eq 0) { 'intact ' } else { 'CHANGED' }), $f
+    '{0}  {1}' -f $(switch ($p.ExitCode) { 0 { 'intact ' } 2 { 'CHANGED' } default { "ERROR $_" } }), $f
 }
 ```
 

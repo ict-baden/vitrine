@@ -9,6 +9,7 @@ using Vitrine.Core.Auth;
 using Vitrine.Abstractions;
 using Vitrine.Core.Config;
 using Vitrine.Core.Governance;
+using Vitrine.Core.Integration;
 using Vitrine.Core.Localization;
 using Vitrine.Core.Lock;
 using Vitrine.Platform;
@@ -43,9 +44,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var args = e.Args.Select(a => a.Trim()).ToArray();
-        string? Arg(string name) => Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase)) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-        bool Has(string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var cli = CommandLine.Parse(e.Args);
 
         // Sprache vor dem ersten Text: Richtlinie und Gerätekonfiguration kommen aus dem ConfigStore
         _store = new ConfigStore(ConfigFiles.Default, RegistryPolicySource.All(), new AdminOnlyFiles());
@@ -54,40 +53,49 @@ public partial class App : Application
 
         // ---------- Hilfsmodi ohne Oberfläche ----------
         // Dienst (--service) und Wächter (--watchdog) startet Program.Main ohne WPF (Issue #18)
-        if (Has("--register-eventlog")) { RunAdminTask(EventLogSink.Register, Loc.F("Admin_EventSourceRegistered", AppPaths.EventSource)); return; }
-        if (Has("--apply-config") && Arg("--apply-config") is { } src) { RunAdminTask(() => ApplyConfig(src, Arg("--sha256")), null); return; }
-        if (Has("--export-audit-key")) { ExportAuditKey(Arg("--export-audit-key")); return; }
-        if (Has("--rotate-audit-key")) { RunAdminTask(RotateAuditKey, null); return; }
-        if (Has("--verify-log") && Arg("--verify-log") is { } log)
+        if (cli.Has("--help")) { MessageBox.Show(Loc.T("Cli_Help"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information); Shutdown(0); return; }
+        // Vertippt oder unvollständig: nicht einfach normal starten (VIT-0019) – außer es soll gesperrt werden
+        if (cli.Errors.Count > 0 && !cli.WantsLock)
+        {
+            if (!cli.Has("--quiet") && Environment.UserInteractive)
+                MessageBox.Show($"{Loc.Error(ErrorCodes.CommandLineInvalid, string.Join(", ", cli.Errors))}\n\n{Loc.T("Cli_Help")}", AppInfo.Name,
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(CommandLine.InvalidExitCode);
+            return;
+        }
+        if (cli.Has("--register-eventlog")) { RunAdminTask(EventLogSink.Register, Loc.F("Admin_EventSourceRegistered", AppPaths.EventSource)); return; }
+        if (cli.Value("--apply-config") is { } src) { RunAdminTask(() => ApplyConfig(src, cli.Value("--sha256")), null); return; }
+        if (cli.Has("--export-audit-key")) { ExportAuditKey(cli.Value("--export-audit-key")); return; }
+        if (cli.Has("--rotate-audit-key")) { RunAdminTask(RotateAuditKey, null); return; }
+        if (cli.Value("--verify-log") is { } log)
         {
             // Datei oder Ordner; Schlüssel aus audit-keys.json daneben oder --keys, Anker des Dienstes aus der Registry (#15)
-            var result = AuditTools.Verify(log, Arg("--keys"));
+            var result = AuditTools.Verify(log, cli.Value("--keys"));
             var (ok, msg) = (result.Ok, result.Message);
             // --quiet: nur Exitcode (geplante Aufgaben, Monitoring) – 0 vollständig, 2 verändert oder unlesbar
-            if (!Has("--quiet")) MessageBox.Show(msg, ok ? Loc.T("VerifyLog_OkTitle") : Loc.T("VerifyLog_BrokenTitle"), MessageBoxButton.OK,
+            if (!cli.Has("--quiet")) MessageBox.Show(msg, ok ? Loc.T("VerifyLog_OkTitle") : Loc.T("VerifyLog_BrokenTitle"), MessageBoxButton.OK,
                 ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
             Shutdown(ok ? 0 : 2);
             return;
         }
-        if (Has("--authorization-report"))
+        if (cli.Has("--authorization-report"))
         {
             // Datei fehlt: wie jeder andere Fehler mit Meldung bzw. Exitcode 1
-            AuthorizationReport(Arg("--authorization-report"), Has("--quiet"));
+            AuthorizationReport(cli.Value("--authorization-report"), cli.Has("--quiet"));
             return;
         }
-        if (Has("--screenshots") && Arg("--screenshots") is { } shots) { _ = Screenshots.RunAsync(this, shots); return; }
+        if (cli.Value("--screenshots") is { } shots) { _ = Screenshots.RunAsync(this, shots); return; }
 
         // ---------- Bildschirmschoner: /s starten, /c konfigurieren, /p Vorschau ----------
-        var saver = args.FirstOrDefault(a => a.StartsWith("/", StringComparison.Ordinal))?.ToLowerInvariant();
-        if (saver is not null && saver.StartsWith("/p", StringComparison.Ordinal)) { Shutdown(); return; }
-        bool screensaver = saver is not null && saver.StartsWith("/s", StringComparison.Ordinal);
-        bool wantSettings = Has("--settings") || (saver is not null && saver.StartsWith("/c", StringComparison.Ordinal));
-        bool wantLock = Has("--lock") || screensaver;
+        if (cli.Screensaver == 'p') { Shutdown(); return; }
+        bool screensaver = cli.Screensaver == 's';
+        bool wantSettings = cli.Has("--settings") || cli.Screensaver == 'c';
+        bool wantLock = cli.WantsLock;
         // Vom Dienst gestartet: läuft schon eine Vitrine in der Sitzung, meldet sie sich selbst beim Dienst
-        bool agent = Has("--agent");
+        bool agent = cli.Has("--agent");
         // Aus dem Autostart (HKCU/HKLM Run): läuft schon eine Vitrine (z. B. vom Dienst gestartet), still beenden –
         // sonst öffnete jede Anmeldung die Einstellungen bzw. die Administrator-Abfrage
-        bool autostart = Has("--autostart");
+        bool autostart = cli.Has("--autostart");
 
         _session = new SessionInfo();
 
@@ -104,7 +112,7 @@ public partial class App : Application
                 var (outcome, detail) = WorkstationLocker.Lock(WorkstationLocker.CreatePolicy(), "second instance without hand-over");
                 if (outcome != FallbackLockOutcome.Locked) WriteAudit(AuditEventType.Error, detail);
             }
-            Shutdown();
+            Shutdown(cli.Errors.Count > 0 ? CommandLine.InvalidExitCode : 0);
             return;
         }
 
@@ -177,6 +185,8 @@ public partial class App : Application
         }
 
         _audit.Write(AuditEventType.AppStarted, detail: $"Version {AppInfo.Version}{(AppInfo.Commit is null ? "" : $" ({AppInfo.Commit})")}, language {CultureInfo.CurrentUICulture.Name}");
+        // Gesperrt wird trotzdem; hier steht, dass am Aufruf etwas nicht stimmt
+        if (cli.Errors.Count > 0) _audit.Write(AuditEventType.Error, detail: $"{ErrorCodes.CommandLineInvalid} Unknown or incomplete arguments ignored: {string.Join(", ", cli.Errors)}");
         ReportUnlockSetup(cfg);
         _store.Changed += c => Dispatcher.BeginInvoke(() => ReportUnlockSetup(c));
         // Profilordner früherer Microsoft-Anmeldungen, die nicht gelöscht werden konnten (Absturz, gesperrte Dateien)
@@ -527,7 +537,7 @@ public partial class App : Application
             if (!quiet) MessageBox.Show(message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
-        if (string.IsNullOrWhiteSpace(file) || file.StartsWith("--", StringComparison.Ordinal)) { Fail(Loc.Error(ErrorCodes.ReportFailed, "--authorization-report <file>")); return; }
+        if (string.IsNullOrWhiteSpace(file)) { Fail(Loc.Error(ErrorCodes.ReportFailed, "--authorization-report <file>")); return; }
         var session = new SessionInfo();
         var roles = new RoleCheck(() => _store.Current, WindowsAccounts.ToSid);
         if (_store.Current.Security.SettingsAdminOnly && !roles.IsAuditor(session.AsOutcome()))

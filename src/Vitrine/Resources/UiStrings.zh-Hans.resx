@@ -290,6 +290,9 @@
   <data name="Error_VIT0014" xml:space="preserve">
     <value>未应用配置：在管理员批准后配置已被更改。</value>
   </data>
+  <data name="Error_VIT0019" xml:space="preserve">
+    <value>Vitrine 未启动：参数未知或不完整：{0}</value>
+  </data>
   <data name="Error_VIT0210" xml:space="preserve">
     <value>其他程序已占用本地接口的名称；Vitrine 不提供该接口。</value>
   </data>
@@ -398,8 +401,18 @@
   <data name="Info_CommandLine" xml:space="preserve">
     <value>命令行</value>
   </data>
-  <data name="Info_CommandLine_Desc" xml:space="preserve">
-    <value>Vitrine.exe [--lock | --settings | --verify-log 文件 | --register-eventlog] · 重命名为 .scr：屏幕保护程序</value>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>Vitrine.exe – 在通知区域启动
+--lock – 立即锁定
+--settings – 打开设置
+--verify-log &lt;文件|文件夹&gt; [--keys &lt;文件&gt;] [--quiet] – 检查审计日志
+--export-audit-key [&lt;文件&gt;] – 审计日志的公钥
+--rotate-audit-key – 审计日志的新密钥（以管理员身份）
+--register-eventlog – 注册事件源（以管理员身份）
+--authorization-report &lt;文件&gt; [--quiet] – 授权报告（HTML 或 CSV）
+--screenshots &lt;文件夹&gt; [--theme light|dark] – 所有窗口的示例数据图片
+--help – 显示此概览
+重命名为 .scr：屏幕保护程序</value>
   </data>
   <data name="Info_DeviceConfig" xml:space="preserve">
     <value>设备配置</value>

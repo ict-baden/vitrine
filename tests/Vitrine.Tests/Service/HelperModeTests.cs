@@ -27,9 +27,9 @@ public sealed class HelperModeTests
     [InlineData("--watchdog", "abc")]
     [InlineData("--watchdog", "--settings")]
     [InlineData("--watchdog", "1e3")]
-    public void Watchdog_without_valid_pid_starts_the_normal_app(params string[] args)
+    public void Watchdog_without_valid_pid_is_no_helper(params string[] args)
     {
-        // Wie vorher: ohne gültige Prozessnummer kein Wächter, sondern die normale App (mit Einzelinstanz-Prüfung)
+        // Kein Wächter; die App lehnt den Aufruf ab (VIT-0019, CommandLineTests)
         Assert.Equal(HelperKind.None, HelperMode.Detect(args).Kind);
     }
 }

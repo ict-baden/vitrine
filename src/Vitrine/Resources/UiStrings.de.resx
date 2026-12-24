@@ -289,6 +289,9 @@
   <data name="Error_VIT0014" xml:space="preserve">
     <value>Die Konfiguration wurde nicht übernommen: Sie wurde nach der Bestätigung durch den Administrator verändert.</value>
   </data>
+  <data name="Error_VIT0019" xml:space="preserve">
+    <value>Vitrine wurde nicht gestartet: unbekannte oder unvollständige Argumente: {0}</value>
+  </data>
   <data name="Error_VIT0210" xml:space="preserve">
     <value>Ein anderes Programm belegt schon den Namen der lokalen Schnittstelle; Vitrine bietet die Schnittstelle nicht an.</value>
   </data>
@@ -397,8 +400,18 @@
   <data name="Info_CommandLine" xml:space="preserve">
     <value>Befehlszeile</value>
   </data>
-  <data name="Info_CommandLine_Desc" xml:space="preserve">
-    <value>Vitrine.exe [--lock | --settings | --verify-log Datei | --register-eventlog] · als .scr umbenannt: Bildschirmschoner</value>
+  <data name="Cli_Help" xml:space="preserve">
+    <value>Vitrine.exe – im Infobereich starten
+--lock – sofort sperren
+--settings – Einstellungen öffnen
+--verify-log &lt;Datei|Ordner&gt; [--keys &lt;Datei&gt;] [--quiet] – Protokoll prüfen
+--export-audit-key [&lt;Datei&gt;] – öffentlicher Schlüssel des Protokolls
+--rotate-audit-key – neuer Schlüssel für das Protokoll (als Administrator)
+--register-eventlog – Ereignisquelle registrieren (als Administrator)
+--authorization-report &lt;Datei&gt; [--quiet] – Berechtigungsbericht als HTML oder CSV
+--screenshots &lt;Ordner&gt; [--theme light|dark] – Bilder aller Fenster mit Beispieldaten
+--help – diese Übersicht
+Als .scr umbenannt: Bildschirmschoner</value>
   </data>
   <data name="Info_DeviceConfig" xml:space="preserve">
     <value>Gerätekonfiguration</value>

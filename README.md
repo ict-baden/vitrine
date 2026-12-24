@@ -158,6 +158,7 @@ Vitrine.exe --lock                  lock now
 Vitrine.exe --settings              open the settings
 Vitrine.exe --verify-log <file>     verify an audit log: signatures, chain, anchors (exit code 0 = intact, 2 = changed)
 Vitrine.exe --export-audit-key <f>  public key of the audit log for a reviewer
+Vitrine.exe --help                  short reference; an unknown switch ends with exit code 3
 ```
 
 All switches, the screen saver mode and examples for scheduled tasks: **[Command line →](docs/command-line.md)**
