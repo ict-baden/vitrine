@@ -124,6 +124,23 @@ public static class AuditState
     /// <summary>Rechte des Protokollordners ohne Dienst (Format 2): Benutzer anlegen und anhängen, nicht ändern.</summary>
     public const string AppendSddl = "D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;;0x1200ab;;;BU)(A;OIIO;0x12008d;;;BU)(A;OICI;0x1200a9;;;OW)";
 
+    /// <summary>Kann ein Benutzer den Ordner ändern (Besitz, Schreibrechte, Verknüpfung – auch im übergeordneten Ordner)?</summary>
+    public static Core.Service.AuditFolderState FolderState(string dir)
+    {
+        try
+        {
+            // Den Standardordner schützt der Dienst selbst (ProtectLogFolder)
+            if (IsDefaultLogFolder(dir)) return Core.Service.AuditFolderState.Protected;
+            if (!Directory.Exists(dir)) return Core.Service.AuditFolderState.Unavailable;
+            return new AdminOnlyFiles().DirectoryIsProtected(dir) ? Core.Service.AuditFolderState.Protected : Core.Service.AuditFolderState.Unprotected;
+        }
+        catch (IOException) { return Core.Service.AuditFolderState.Unavailable; }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            return Core.Service.AuditFolderState.Unprotected;
+        }
+    }
+
     /// <summary>Ist das der Standardordner des Protokolls (%ProgramData%\ICT-Baden\Vitrine\Logs)?</summary>
     public static bool IsDefaultLogFolder(string dir) =>
         string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(AppPaths.MachineLogDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);

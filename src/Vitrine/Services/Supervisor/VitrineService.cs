@@ -25,12 +25,13 @@ public sealed class VitrineService : ServiceBase
     /// <summary>Einziger Schreibweg des Dienstes ins Protokoll (signiert, sonst Format 2).</summary>
     private ServiceAuditLog? _log;
     private ConfigStore? _store;
-    /// <summary>Eigener Protokollordner (Audit.Directory) abgelehnt, weil Benutzer ihn ändern könnten: Standardordner.</summary>
-    private string? _checkedDirectory;
-    private bool _customDirectoryRefused;
+    /// <summary>Ordner des signierten Protokolls: Audit.Directory, solange ihn Benutzer nicht ändern können.</summary>
+    private readonly AuditDirectoryGuard _logFolder = new(AppPaths.MachineLogDir, AuditState.FolderState);
+    private bool _defaultFolderProtected;
     private Timer? _tick;
     private bool _supervising;
     private long _ticks;
+    private int _reloading;
 
     public VitrineService()
     {
@@ -80,17 +81,7 @@ public sealed class VitrineService : ServiceBase
             try
             {
                 lock (_gate) Execute(_supervisor.Tick(Now));
-                // Einstellungen (Protokollordner, Entra) jede Minute neu lesen: Der Dienst prüft Signaturen mit ihnen
-                if (++_ticks % 60 == 0)
-                {
-                    // Verschwundene Sitzungen ohne Abmeldemeldung vergessen (abgebrochene Anmeldung u. Ä.)
-                    if (SessionApi.ExistingSessions() is { } existing)
-                        lock (_gate)
-                            foreach (var gone in _supervisor.ForgetVanished(existing))
-                                Log(AuditEventType.AgentStopped, $"Session {gone}: no longer exists, no longer supervised");
-                    _store?.Load();
-                    CheckCustomDirectory();
-                }
+                if (Interlocked.Increment(ref _ticks) % 60 == 0) EveryMinute();
             }
             catch (Exception ex)
             {
@@ -98,6 +89,24 @@ public sealed class VitrineService : ServiceBase
                 catch { /* nie den Dienst beenden */ }
             }
         }, null, 1000, 1000);
+    }
+
+    private void EveryMinute()
+    {
+        // Nie zweimal gleichzeitig: Ein nicht erreichbarer Ordner hält die Prüfung auf, der Zeitgeber läuft weiter
+        if (Interlocked.Exchange(ref _reloading, 1) != 0) return;
+        try
+        {
+            // Verschwundene Sitzungen ohne Abmeldemeldung vergessen (abgebrochene Anmeldung u. Ä.)
+            if (SessionApi.ExistingSessions() is { } existing)
+                lock (_gate)
+                    foreach (var gone in _supervisor.ForgetVanished(existing))
+                        Log(AuditEventType.AgentStopped, $"Session {gone}: no longer exists, no longer supervised");
+            // Einstellungen (Protokollordner, Entra) neu lesen: Der Dienst prüft Signaturen mit ihnen
+            _store?.Load();
+            if (_log?.Signed is not null && CheckLogFolder() is { } changed) Log(AuditEventType.Error, changed);
+        }
+        finally { Volatile.Write(ref _reloading, 0); }
     }
 
     /// <summary>
@@ -110,16 +119,16 @@ public sealed class VitrineService : ServiceBase
         {
             var keys = new CngAuditKeyStore();
             keys.Current();
-            CheckCustomDirectory();
+            var refused = CheckLogFolder();
             var signed = new SignedAuditLog(SignedSettings, keys, new RegistryAnchorStore(writable: true), new EventLogSink())
             {
                 // Als SYSTEM nie mehr in einen Ordner, den inzwischen Benutzer ändern können
-                MayCloseFolder = dir => AuditState.IsDefaultLogFolder(dir) || IsProtected(dir),
+                MayCloseFolder = dir => AuditState.FolderState(dir) == AuditFolderState.Protected,
             };
-            // Nur den Standardordner schützen; ein eigener Ordner (Audit.Directory) gilt nur, wenn ihn Benutzer nicht ändern können
-            if (AuditState.IsDefaultLogFolder(signed.LogDirectory)) AuditState.ProtectLogFolder(signed.LogDirectory);
             AuditState.SetServiceWrites(true);
             _log!.Signed = signed;
+            // Erst jetzt: Vorher schriebe der Dienst den Eintrag unsigniert und in genau den abgelehnten Ordner
+            if (refused is not null) Log(AuditEventType.Error, refused);
             var broker = new AuditBroker(signed, new ServiceSignatureVerifier(), () => _store!.Current);
             StartFido(broker);
             var server = new AuditServer(broker, _exe, message => Log(AuditEventType.Error, message));
@@ -224,38 +233,26 @@ public sealed class VitrineService : ServiceBase
         string.IsNullOrWhiteSpace(a.Directory) ? AppPaths.MachineLogDir : Environment.ExpandEnvironmentVariables(a.Directory);
 
     /// <summary>
-    /// Ein eigener Ordner (Audit.Directory), den Benutzer ändern könnten (Besitz, Schreibrechte, Verknüpfung – auch im
-    /// übergeordneten Ordner), wird nicht benutzt: Der Dienst schreibt als SYSTEM, ein Benutzer könnte ihn sonst über eine
-    /// Verknüpfung auf andere Dateien umlenken oder die Dateien ändern. Dann gilt der Standardordner (VIT-0323).
-    /// Außerhalb des Schreibens geprüft (Start, jede Minute), nie währenddessen.
+    /// Ordner aus Audit.Directory prüfen (<see cref="AuditDirectoryGuard"/>), beim Start und jede Minute, nie beim Schreiben.
+    /// Ergebnis: Text für das Protokoll, wenn sich etwas geändert hat. Den Standardordner schützt der Dienst selbst, sobald er
+    /// zum ersten Mal dorthin schreibt; ein eigener Ordner gilt nur, wenn er schon geschützt ist.
     /// </summary>
-    private void CheckCustomDirectory()
+    private string? CheckLogFolder()
     {
-        if (_store is not { } store) return;
-        var dir = EffectiveDirectory(store.Current.Audit);
-        if (string.Equals(dir, _checkedDirectory, StringComparison.OrdinalIgnoreCase)) return;
-        _checkedDirectory = dir;
-        bool refused = false;
-        if (!AuditState.IsDefaultLogFolder(dir))
+        var changed = _logFolder.Check(EffectiveDirectory(_store!.Current.Audit));
+        if (!_defaultFolderProtected && AuditState.IsDefaultLogFolder(_logFolder.Folder))
         {
-            refused = !IsProtected(dir);
+            AuditState.ProtectLogFolder(_logFolder.Folder);
+            _defaultFolderProtected = true;
         }
-        _customDirectoryRefused = refused;
-        if (refused) Log(AuditEventType.Error, $"{Core.Localization.ErrorCodes.AuditDirectoryNotProtected} Audit.Directory {dir} can be changed by users – using {AppPaths.MachineLogDir}");
+        return changed;
     }
 
-    private static bool IsProtected(string dir)
-    {
-        try { return new AdminOnlyFiles().DirectoryIsProtected(dir); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException) { return false; }
-    }
-
-    /// <summary>Einstellungen für das signierte Protokoll: mit abgelehntem eigenem Ordner der Standardordner.</summary>
+    /// <summary>Einstellungen für das signierte Protokoll, mit dem geprüften Ordner.</summary>
     private AuditSettings SignedSettings()
     {
         var a = _store!.Current.Audit;
-        if (!_customDirectoryRefused) return a;
-        return new AuditSettings { Enabled = a.Enabled, Directory = null, NetworkDirectory = a.NetworkDirectory, EventLog = a.EventLog, LogLockState = a.LogLockState };
+        return new AuditSettings { Enabled = a.Enabled, Directory = _logFolder.Folder, NetworkDirectory = a.NetworkDirectory, EventLog = a.EventLog, LogLockState = a.LogLockState };
     }
 
     /// <summary>Eintrag des Dienstes – immer über <see cref="ServiceAuditLog"/> (signiert, wenn der Dienst das Protokoll schreibt).</summary>

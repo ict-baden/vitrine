@@ -529,7 +529,8 @@ start set the log folder `%ProgramData%\ICT-Baden\Vitrine\Logs` to: administrato
 permissions). SDDL: `D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;OW)`. A folder
 set with `Audit.Directory` is **not** changed by the service: the service only uses it if it and its parent folder
 belong to administrators or SYSTEM, are no junction or link and nobody else may change them – otherwise it writes to
-the default folder and logs VIT-0323 ([Changing the folder](#changing-the-folder)). The service never writes through a junction or symbolic link (folder, log file,
+the default folder and logs VIT-0323 ([Changing the folder](#changing-the-folder)). It checks this every minute: once
+the permissions are right, it uses the folder without a restart. The service never writes through a junction or symbolic link (folder, log file,
 `audit-keys.json`). When the service stops writing the log (`SERVICE=0`, or its key cannot be loaded), it gives users
 the right to create and append in the default folder again, as for an installation without the service.
 
