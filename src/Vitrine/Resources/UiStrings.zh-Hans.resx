@@ -386,6 +386,9 @@
   <data name="Home_UnlockWith" xml:space="preserve">
     <value>解锁方式</value>
   </data>
+  <data name="Hotkey_Reserved" xml:space="preserve">
+    <value>{0} 由 Windows 保留。请选择其他快捷键。</value>
+  </data>
   <data name="Info_About" xml:space="preserve">
     <value>许可证、法律声明和隐私</value>
   </data>
@@ -863,8 +866,11 @@
   <data name="Tray_HotkeyHint" xml:space="preserve">
     <value>{0} 可锁定屏幕并保持内容可见。</value>
   </data>
-  <data name="Tray_HotkeyTaken" xml:space="preserve">
-    <value>快捷键已被占用</value>
+  <data name="Tray_HotkeyHintCovered" xml:space="preserve">
+    <value>{0} 可锁定并遮盖屏幕。</value>
+  </data>
+  <data name="Tray_HotkeyHintPlain" xml:space="preserve">
+    <value>{0} 可锁定屏幕。</value>
   </data>
   <data name="Tray_IdleHint" xml:space="preserve">
     <value>{0} 分钟后自动锁定。</value>
@@ -893,8 +899,8 @@
   <data name="Tray_MenuSettings" xml:space="preserve">
     <value>设置…</value>
   </data>
-  <data name="Tray_RunningText" xml:space="preserve">
-    <value>{0} 可锁定屏幕并保持内容可见。</value>
+  <data name="Tray_NoHotkey" xml:space="preserve">
+    <value>未设置快捷键。</value>
   </data>
   <data name="Tray_RunningTitle" xml:space="preserve">
     <value>Vitrine 正在运行</value>

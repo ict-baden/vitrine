@@ -386,6 +386,9 @@
   <data name="Home_UnlockWith" xml:space="preserve">
     <value>Desbloquear con</value>
   </data>
+  <data name="Hotkey_Reserved" xml:space="preserve">
+    <value>Windows se reserva {0}. Elija otro atajo de teclado.</value>
+  </data>
   <data name="Info_About" xml:space="preserve">
     <value>Licencias, aviso legal y privacidad</value>
   </data>
@@ -863,8 +866,11 @@
   <data name="Tray_HotkeyHint" xml:space="preserve">
     <value>{0} bloquea la pantalla y la mantiene visible.</value>
   </data>
-  <data name="Tray_HotkeyTaken" xml:space="preserve">
-    <value>Atajo de teclado en uso</value>
+  <data name="Tray_HotkeyHintCovered" xml:space="preserve">
+    <value>{0} bloquea la pantalla y la cubre.</value>
+  </data>
+  <data name="Tray_HotkeyHintPlain" xml:space="preserve">
+    <value>{0} bloquea la pantalla.</value>
   </data>
   <data name="Tray_IdleHint" xml:space="preserve">
     <value>Automáticamente tras {0} min.</value>
@@ -893,8 +899,8 @@
   <data name="Tray_MenuSettings" xml:space="preserve">
     <value>Configuración…</value>
   </data>
-  <data name="Tray_RunningText" xml:space="preserve">
-    <value>{0} bloquea la pantalla y la mantiene visible.</value>
+  <data name="Tray_NoHotkey" xml:space="preserve">
+    <value>No hay ningún atajo de teclado configurado.</value>
   </data>
   <data name="Tray_RunningTitle" xml:space="preserve">
     <value>Vitrine se está ejecutando</value>

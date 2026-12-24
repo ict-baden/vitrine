@@ -47,7 +47,7 @@
             <Button Margin="14,12,14,0" Height="44" Style="{StaticResource AccentButton}" Click="Lock_Click" HorizontalContentAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBlock Text="{ui:T Tray_LockNow}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="LockText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Button>
 

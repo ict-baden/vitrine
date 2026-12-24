@@ -16,13 +16,15 @@ public partial class TrayFlyout : Window
     public event Action? AboutRequested;
     public event Action? ExitRequested;
 
+    /// <param name="lockNow">Beschriftung des Hauptknopfs (<see cref="TrayTexts.LockNow"/>).</param>
     /// <param name="responsible">„Verantwortlich: … seit …“ (GxP), null = nicht anzeigen.</param>
-    public TrayFlyout(string footer, string statusTitle, string statusText, bool ok, string? responsible = null)
+    public TrayFlyout(string footer, string statusTitle, string statusText, string lockNow, bool ok, string? responsible = null)
     {
         InitializeComponent();
         Footer.Text = footer;
         StatusTitle.Text = statusTitle;
         StatusText.Text = statusText;
+        LockText.Text = lockNow;
         ResponsibleText.Text = responsible ?? "";
         ResponsibleText.Visibility = string.IsNullOrEmpty(responsible) ? Visibility.Collapsed : Visibility.Visible;
         StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, ok ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");

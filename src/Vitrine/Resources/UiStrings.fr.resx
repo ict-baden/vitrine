@@ -386,6 +386,9 @@
   <data name="Home_UnlockWith" xml:space="preserve">
     <value>Déverrouiller avec</value>
   </data>
+  <data name="Hotkey_Reserved" xml:space="preserve">
+    <value>Windows se réserve {0}. Choisissez un autre raccourci.</value>
+  </data>
   <data name="Info_About" xml:space="preserve">
     <value>Licences, mentions légales et confidentialité</value>
   </data>
@@ -863,8 +866,11 @@
   <data name="Tray_HotkeyHint" xml:space="preserve">
     <value>{0} verrouille l'écran tout en le laissant visible.</value>
   </data>
-  <data name="Tray_HotkeyTaken" xml:space="preserve">
-    <value>Raccourci déjà utilisé</value>
+  <data name="Tray_HotkeyHintCovered" xml:space="preserve">
+    <value>{0} verrouille l'écran et le masque.</value>
+  </data>
+  <data name="Tray_HotkeyHintPlain" xml:space="preserve">
+    <value>{0} verrouille l'écran.</value>
   </data>
   <data name="Tray_IdleHint" xml:space="preserve">
     <value>Automatiquement après {0} min.</value>
@@ -893,8 +899,8 @@
   <data name="Tray_MenuSettings" xml:space="preserve">
     <value>Paramètres…</value>
   </data>
-  <data name="Tray_RunningText" xml:space="preserve">
-    <value>{0} verrouille l'écran tout en le laissant visible.</value>
+  <data name="Tray_NoHotkey" xml:space="preserve">
+    <value>Aucun raccourci n'est défini.</value>
   </data>
   <data name="Tray_RunningTitle" xml:space="preserve">
     <value>Vitrine est en cours d'exécution</value>

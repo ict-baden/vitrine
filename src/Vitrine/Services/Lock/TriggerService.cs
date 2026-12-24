@@ -21,6 +21,7 @@ public sealed class TriggerService : IDisposable
     private bool _hotkeyRegistered;
     private readonly WinLWatcher _winL = new();
 
+    /// <summary>Warum das Tastenkürzel nicht sperrt (unlesbar, von Windows reserviert, belegt), für Infobereich und Übersicht; null = geht oder leer.</summary>
     public string? HotkeyError { get; private set; }
 
     /// <param name="active">false nur für die Screenshots: kein Tastenkürzel, kein Leerlauf, kein Zeitplan – nie sperren.</param>
@@ -53,9 +54,9 @@ public sealed class TriggerService : IDisposable
     private void RegisterHotkey(string? text)
     {
         if (_hotkeyRegistered) { Native.UnregisterHotKey(_msgWindow.Handle, HotkeyId); _hotkeyRegistered = false; }
-        HotkeyError = null;
+        HotkeyError = Hotkey.Problem(text);
         var hk = Hotkey.Parse(text);
-        if (hk.IsEmpty) return;
+        if (HotkeyError is not null || hk.IsEmpty) return;
         _hotkeyRegistered = Native.RegisterHotKey(_msgWindow.Handle, HotkeyId, hk.Modifiers | Native.MOD_NOREPEAT, hk.VirtualKey);
         if (!_hotkeyRegistered) HotkeyError = UI.Loc.Error(ErrorCodes.HotkeyInUse, Hotkey.Display(text));
     }

@@ -385,6 +385,9 @@
   <data name="Home_UnlockWith" xml:space="preserve">
     <value>Entsperren mit</value>
   </data>
+  <data name="Hotkey_Reserved" xml:space="preserve">
+    <value>{0} behält Windows für sich. Bitte ein anderes Tastenkürzel wählen.</value>
+  </data>
   <data name="Info_About" xml:space="preserve">
     <value>Lizenzen, Impressum und Datenschutz</value>
   </data>
@@ -862,8 +865,11 @@
   <data name="Tray_HotkeyHint" xml:space="preserve">
     <value>{0} sperrt den Bildschirm durchsichtig.</value>
   </data>
-  <data name="Tray_HotkeyTaken" xml:space="preserve">
-    <value>Tastenkürzel belegt</value>
+  <data name="Tray_HotkeyHintCovered" xml:space="preserve">
+    <value>{0} sperrt den Bildschirm verdeckt.</value>
+  </data>
+  <data name="Tray_HotkeyHintPlain" xml:space="preserve">
+    <value>{0} sperrt den Bildschirm.</value>
   </data>
   <data name="Tray_IdleHint" xml:space="preserve">
     <value>Automatisch nach {0} min.</value>
@@ -892,8 +898,8 @@
   <data name="Tray_MenuSettings" xml:space="preserve">
     <value>Einstellungen …</value>
   </data>
-  <data name="Tray_RunningText" xml:space="preserve">
-    <value>{0} sperrt den Bildschirm durchsichtig.</value>
+  <data name="Tray_NoHotkey" xml:space="preserve">
+    <value>Kein Tastenkürzel eingestellt.</value>
   </data>
   <data name="Tray_RunningTitle" xml:space="preserve">
     <value>Vitrine läuft</value>

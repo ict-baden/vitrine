@@ -23,7 +23,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
       <b>Left-click</b> on the Vitrine icon opens the flyout:<br><br>
       • gear icon <i>Settings</i><br>
       • status card: <i>Ready</i> with the shortcut hint, or <i>Locked</i> – <i>Since HH:mm</i>; below it <i>Responsible: name since HH:mm</i> (since 0.5.0) – with the date if it was on another day<br>
-      • <i>Lock now, transparent</i><br>
+      • <i>Lock now, transparent</i> (<i>Lock now</i> with another appearance)<br>
       • <i>Lock, screen covered</i><br>
       • <i>Audit log</i> – opens Settings › Audit log<br>
       • <i>About</i> – opens the About window<br>
@@ -34,7 +34,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
 </table>
 
 - The flyout closes when it loses focus or with <kbd>Esc</kbd>. The tooltip changes between *Vitrine – ready* and *Vitrine – locked*.
-- If the shortcut is already taken by another program, the status card shows *Shortcut in use* with the message.
+- If the shortcut is taken by another program (VIT-0005), cannot be read or belongs to Windows (VIT-0015), the status card shows *Shortcut not available* with the reason, and so does the settings overview.
 - When Vitrine starts without its own autostart entry and without *Lock immediately at startup*, the balloon *Vitrine is running* appears ([why](installation.md#autostart)).
 - **Exit** asks for an administrator when *Exit by administrators only* is on (default) and the signed-in person is not an administrator. While locked, neither settings, About window nor exit can be opened.
 
@@ -53,7 +53,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
 | **Settings** | *Lock now* (Overview) or *Test the lock* (Appearance) | `settings` |
 | **Interface** | `{"cmd":"lock"}` over the [named pipe](interface.md), optionally with an own trigger text; also `Vitrine.exe --lock` while Vitrine is running | `api` or `api: <trigger>` |
 
-**Shortcut.** Join the parts with `+`: modifiers `Ctrl`, `Alt`, `Shift`, `Win` (in `config.json` and policies also `Control`, `Windows`, `Strg`, `Umschalt`), plus one key (WPF key name such as `L`, `F12`, `Pause` or a digit). In the settings window you record the shortcut by pressing it; it must contain <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd> (*Please use Ctrl, Alt or Win*), and <kbd>Del</kbd> clears it.
+**Shortcut.** Join the parts with `+`: modifiers `Ctrl`, `Alt`, `Shift`, `Win` (in `config.json` and policies also `Control`, `Windows`, `Strg`, `Umschalt`), plus one key (WPF key name such as `L`, `F12`, `Pause` or a digit; since 1.0.1 also `Del`, `Ins`, `PgUp`, `PgDn` and the German `Entf`, `Einfg`, `Pos1`, `Ende`, `Bild auf`, `Bild ab`). If any part is unknown, there is no shortcut, and Vitrine reports VIT-0015. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd> cannot be used. In the settings window you record the shortcut by pressing it; it must contain <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Win</kbd> (*Please use Ctrl, Alt or Win*), and <kbd>Del</kbd> clears it.
 
 **Schedule.** One entry per line, `HH:mm` or `HH:mm@days`. Days as English abbreviations (`Mon … Sun`), German abbreviations (`Mo Di Mi Do Fr Sa So`), English names, or short and long names in the language of the user interface. An entry fires only within the first minute after its time, at most once a day, and only when not locked already. Missed times (PC off, Vitrine not running) are not made up.
 
@@ -82,7 +82,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
 
 - **One overlay per monitor**, covering the whole monitor including the taskbar, placed again when the DPI changes – also with different scaling per monitor. If a monitor is plugged in or out or the resolution changes while locked, Vitrine rebuilds the overlays.
 - **Notice bar** at the bottom centre with a lock in the accent colour (*Show notice bar*, `Appearance.ShowStatusPill`). Without a notice text it shows *Locked · name* and *Since HH:mm · hint*. With a *Notice text* (`Appearance.Message`, e.g. “Measurement running – please do not touch”) that text becomes the title, followed by *Locked · name · since HH:mm · hint*. The name is the Windows account of the session, not the person who locked or worked last. From the next day on, the date is added to the time (since 1.0.1; also in the dialog and the flyout). The hint depends on what opens the dialog (see [Unlocking](#unlocking)).
-- **Which mode?** `Appearance.Visual` sets it. *Lock now, transparent* in the flyout and *Lock now* in the right-click menu use the configured mode – if it is set to *Covered*, both lock covered. Only *Lock, screen covered* forces a mode.
+- **Which mode?** `Appearance.Visual` sets it. The large button in the flyout and *Lock now* in the right-click menu use the configured mode – if it is set to *Covered*, both lock covered. The button only says *transparent* if the screen stays visible (since 1.0.1). Only *Lock, screen covered* forces a mode.
 
 ## Covered areas and selected programs
 

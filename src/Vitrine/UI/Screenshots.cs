@@ -115,7 +115,7 @@ internal static class Screenshots
 
         // ---- Infobereich ----
         var flyout = new TrayFlyout($"{session.DisplayName} · {session.MachineName}", Loc.T("Status_Ready"),
-            Loc.F("Tray_HotkeyHint", Hotkey.Display(store.Current.Lock.Hotkey)) + " " + Loc.F("Tray_IdleHint", 10), true);
+            TrayTexts.Hint(store.Current), TrayTexts.LockNow(store.Current), true);
         await ShowOffscreenAsync(flyout);
         Save(flyout, Path.Combine(dir, $"tray-{theme}.png"), null);
         flyout.Close();

@@ -385,6 +385,9 @@
   <data name="Home_UnlockWith" xml:space="preserve">
     <value>Unlock with</value>
   </data>
+  <data name="Hotkey_Reserved" xml:space="preserve">
+    <value>Windows keeps {0} for itself. Please choose another shortcut.</value>
+  </data>
   <data name="Info_About" xml:space="preserve">
     <value>Licences, legal notice and privacy</value>
   </data>
@@ -862,8 +865,11 @@
   <data name="Tray_HotkeyHint" xml:space="preserve">
     <value>{0} locks the screen and keeps it visible.</value>
   </data>
-  <data name="Tray_HotkeyTaken" xml:space="preserve">
-    <value>Shortcut in use</value>
+  <data name="Tray_HotkeyHintCovered" xml:space="preserve">
+    <value>{0} locks the screen and covers it.</value>
+  </data>
+  <data name="Tray_HotkeyHintPlain" xml:space="preserve">
+    <value>{0} locks the screen.</value>
   </data>
   <data name="Tray_IdleHint" xml:space="preserve">
     <value>Automatically after {0} min.</value>
@@ -892,8 +898,8 @@
   <data name="Tray_MenuSettings" xml:space="preserve">
     <value>Settings…</value>
   </data>
-  <data name="Tray_RunningText" xml:space="preserve">
-    <value>{0} locks the screen and keeps it visible.</value>
+  <data name="Tray_NoHotkey" xml:space="preserve">
+    <value>No shortcut is set.</value>
   </data>
   <data name="Tray_RunningTitle" xml:space="preserve">
     <value>Vitrine is running</value>

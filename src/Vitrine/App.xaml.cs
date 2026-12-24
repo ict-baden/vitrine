@@ -217,7 +217,7 @@ public partial class App : Application
         if (wantLock || cfg.Lock.LockOnStartup) _lock.Lock(screensaver ? LockTriggers.Screensaver : LockTriggers.Startup);
         if (wantSettings) _ = OpenSettingsAsync();
         else if (!wantLock && !agent && !autostart && !cfg.Lock.LockOnStartup && !Autostart.IsEnabled)
-            _tray?.ShowBalloon(Loc.T("Tray_RunningTitle"), Loc.F("Tray_RunningText", Hotkey.Display(cfg.Lock.Hotkey)));
+            _tray?.ShowBalloon(Loc.T("Tray_RunningTitle"), TrayTexts.Shortcut(cfg));
     }
 
     // ================= Sprache =================
@@ -273,11 +273,10 @@ public partial class App : Application
         string title = locked ? Loc.T("Status_Locked") : Loc.T("Status_Ready");
         string text = locked
             ? Loc.F("Tray_LockedSince", _lock.LockedSinceText)
-            : Loc.F("Tray_HotkeyHint", Hotkey.Display(cfg.Lock.Hotkey)) +
-              (cfg.Lock.IdleMinutes > 0 ? " " + Loc.F("Tray_IdleHint", cfg.Lock.IdleMinutes) : "");
-        if (_triggers.HotkeyError is { } err) { title = Loc.T("Tray_HotkeyTaken"); text = err; }
+            : TrayTexts.Hint(cfg);
+        if (_triggers.HotkeyError is { } err) { title = Loc.T("Notice_HotkeyTitle"); text = err; }
 
-        var f = new TrayFlyout($"{_session.DisplayName} · {_session.MachineName}", title, text, _triggers.HotkeyError is null, ResponsibleText());
+        var f = new TrayFlyout($"{_session.DisplayName} · {_session.MachineName}", title, text, TrayTexts.LockNow(cfg), _triggers.HotkeyError is null, ResponsibleText());
         f.LockRequested += () => _lock.Lock(LockTriggers.Tray);
         f.LockBlankRequested += () => _lock.Lock(LockTriggers.TrayBlank, LockVisual.Blank);
         f.SettingsRequested += () => _ = OpenSettingsAsync();
