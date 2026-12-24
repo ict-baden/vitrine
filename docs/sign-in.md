@@ -39,8 +39,8 @@ flowchart LR
 appear. The dialog shows only methods that are available at that moment; unknown IDs are skipped without a message.
 If no method is available, Vitrine offers the Windows password.
 
-The settings window has switches for the four built-in methods and keeps them in the order `entra`, `windows`,
-`hello`, `pin`. A different order and plugin IDs can only be set in `config.json` or through the policy
+The settings window has switches for the built-in methods and keeps them in the order `entra`, `windows`, `hello`,
+`windowslogon`, `fido`, `pin`. A different order and plugin IDs can only be set in `config.json` or through the policy
 "Sign-in methods" ([Settings](settings.md)).
 
 ### Windows password
@@ -96,15 +96,15 @@ Registered security keys (`fido`) are checked by the Vitrine service, not by the
 PIN flag, signature counter, status and model of the key, then the account state and current groups of the person
 (S4U logon; without a domain controller the groups read last, at most `Fido.OfflineMaxHours` old). The result has the
 same form as a Windows password sign-in, so all unlock rules apply unchanged. Keys are registered and revoked by an
-authorized person on the page *Settings › Security keys*. Details, limits and error codes VIT-0400 to VIT-0426:
+authorized person on the page *Settings › Security keys*. Details, limits and error codes VIT-0400 to VIT-0428:
 [Security keys](security-keys.md).
 
 ### Windows sign-in dialog
 
 Since 0.4.0. `windowslogon` (tab **Windows** in the unlock dialog, tooltip *Windows sign-in*) opens the Windows security dialog "Vitrine – *reason*" with
 `CredUIPromptForWindowsCredentials`, owned by the unlock dialog, with no user pre-filled. It shows whatever Windows
-offers there on this device: password, Windows Hello PIN of a user who set one up here, smart card, **FIDO2 security
-key** of Entra accounts, other account. Vitrine checks what the person entered with **one** `LsaLogonUser` call
+offers there on this device: password, Windows Hello PIN of a user who set one up here, smart card, other account (no
+FIDO2 security keys, see the notes below). Vitrine checks what the person entered with **one** `LsaLogonUser` call
 (logon type interactive, origin `Vitrine`) – one attempt per submission, counted towards account lockout like any
 interactive logon, no retries. The credential buffer from Windows is overwritten and freed in every case; Vitrine does not
 read, keep or log its content. Name (`DOMAIN\name`, Entra accounts `AzureAD\name`), SID, all group SIDs (local groups, domain
@@ -232,7 +232,7 @@ How the rules are checked, in this order:
 3. **`Unlock.Allowed`:** `AnyAuthenticated`, then signed-in person, administrators, accounts, groups.
 
 Who counts as the **signed-in person**: for the Windows password, the same SID as the session; for Entra, the claim
-the claim `onprem_sid` or the SID derived from `oid` equals the SID of the session (since 2026-10-21; no longer the UPN –
+`onprem_sid` or the SID derived from `oid` equals the SID of the session (since 2026-10-21; no longer the UPN –
 [Entra ID](entra-id.md#what-vitrine-checks)); for Hello, always; for plugins, what the plugin reports.
 
 Accounts and groups are compared case-insensitively with the name, the SID or object ID, and – for `DOMAIN\name`
@@ -380,9 +380,10 @@ passwords against it offline; only a long password protects it. That is why at l
   logged as `FailureActionTriggered` (`5 failed attempts -> LogOff`).
 - A **cancelled** Microsoft or Hello sign-in (VIT-0111) counts as a failed attempt, with a log entry and the script
   `OnFailedAttempt`. Closing the Vitrine dialog itself (Cancel, Esc, timeout) does not.
-- Failed attempts in unlock, signature and administrator dialogs share **one counter**. It is reset only by a
-  successful **unlock** – not by locking, and not by a successful signature or administrator confirmation. Only the
-  unlock dialog triggers the action.
+- Failed attempts in unlock, signature and administrator dialogs share **one counter**. It starts again at zero after a
+  successful **unlock** and with **every new lock**, so failed signatures or confirmations before the lock do not count
+  for it – but not after a successful signature or administrator confirmation. Only the unlock dialog triggers the
+  action.
 - The waiting time applies across dialogs: closing and reopening the dialog (or opening another one) does not end it.
   While it runs, Vitrine does not even attempt a sign-in and shows "Please wait *N* s." (VIT-0145), which does not
   count as a failed attempt.
@@ -413,7 +414,8 @@ logo (`Appearance.LogoPath`, PNG or JPG, local file or file share only) appears 
 
 Every error in the dialog ends with a code, for example "The user name or password is incorrect. (VIT-0101)". The
 code is the same in every language; the audit log records only the code. Sign-in and rule codes are VIT-0100 to
-VIT-0151; plugins can use their own codes. Full list: [Error codes](error-codes.md).
+VIT-0194, those of security keys VIT-0400 to VIT-0428, those of roles and emergency sign-in VIT-0430 to VIT-0434;
+plugins can use their own codes. Full list: [Error codes](error-codes.md).
 
 ---
 

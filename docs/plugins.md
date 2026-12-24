@@ -110,10 +110,10 @@ translate its messages into the five languages of Vitrine (en, de, es, fr, zh-Ha
 1. Copy the DLL to the `Plugins` folder **next to `Vitrine.exe`** – with the MSI or `install.ps1`:
    `%ProgramFiles%\Vitrine\Plugins`. Vitrine loads every `*.dll` in that folder (not in subfolders).
 2. Add the ID to **`Unlock.Methods`** in `config.json` or through the policy "Sign-in methods". The settings window
-   only has switches for the four built-in methods.
+   only has switches for the built-in methods.
 3. **`Integration.LoadPlugins`** must be on (default; policy "Load plugins"). Vitrine loads plugins only when, in
    addition, `Unlock.Methods` contains at least one ID that is not a built-in method (`entra`, `windows`, `hello`,
-   `pin`) – otherwise no plugin code runs at all.
+   `windowslogon`, `fido`, `pin`) – otherwise no plugin code runs at all.
 4. **Restart Vitrine** – plugins are loaded only at program start.
 
 ```json

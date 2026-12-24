@@ -35,8 +35,8 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
 
 - The flyout closes when it loses focus or with <kbd>Esc</kbd>. The tooltip changes between *Vitrine – ready* and *Vitrine – locked*.
 - If the shortcut is taken by another program (VIT-0005), cannot be read or belongs to Windows (VIT-0015), the status card shows *Shortcut not available* with the reason, and so does the settings overview.
-- When Vitrine starts without its own autostart entry and without *Lock immediately at startup*, the balloon *Vitrine is running* appears ([why](installation.md#autostart)).
-- **Exit** asks for an administrator when *Exit by administrators only* is on (default) and the signed-in person is not an administrator. While locked, neither settings, About window nor exit can be opened.
+- When you start Vitrine yourself – not the service or an autostart entry –, the balloon *Vitrine is running* appears, unless *Start with Windows* or *Lock immediately at startup* is on.
+- **Exit** always asks a [configuration administrator](roles-and-governance.md#roles) to sign in when *Exit by administrators only* is on (default), also if the signed-in person is one. While locked, neither settings, About window nor exit can be opened.
 
 ## Locking
 
@@ -113,7 +113,7 @@ and *Programs that stay visible*):
 ## Separate lock desktop
 
 By default Vitrine locks with **overlays** on top of the Windows desktop – programs stay visible. With
-*Lock mode › Separate desktop* (`Lock.Mode = Desktop`, Settings › Locking, since 0.5.0) Vitrine creates a desktop of its
+*Lock mode › Separate desktop* (`Lock.Mode = Desktop`, Settings › Lock, since 0.5.0) Vitrine creates a desktop of its
 own (like the Windows sign-in screen does) and switches to it when locking:
 
 - Windows of other programs are on another desktop: they cannot receive keyboard or mouse input, cannot come to the
@@ -140,7 +140,7 @@ own (like the Windows sign-in screen does) and switches to it when locking:
 - **Screen stays on** (*Keep the screen on*, `Lock.KeepAwake`, default on): no screen saver, no sleep.
 - **Ctrl + Alt + Del**: Task Manager, Sign out, Change a password, the power button and Lock are hidden (*Restrict Ctrl + Alt + Del*) – on every lock, even if a backup of the original values is still there from an earlier lock. <kbd>Win</kbd>+<kbd>L</kbd> does nothing. Switch user remains – see [Limitations](limitations.md#winl-and-other-ways-windows-locks).
 - **Desktop switches** (both lock modes, since 0.5.0): if another desktop becomes the active one while locked – e.g. Task Manager from the Ctrl + Alt + Del screen, or a virtual-desktop tool that uses Windows desktops – Vitrine logs `DesktopSwitchDetected` and switches back within a quarter of a second; if that fails three times, Windows locks (VIT-0452). The Windows sign-in, Ctrl + Alt + Del and UAC screens are left alone. If Windows itself locks while Vitrine is locked, Vitrine logs `WindowsLockDetected`.
-- **Watchdog**: if Vitrine is ended or crashes while locked, Windows locks (*Watchdog*, `Security.Watchdog`). Vitrine tells the watchdog about every lock and unlock directly; deleting the marker file `%LocalAppData%\Vitrine\locked` does not stop it.
+- **If Vitrine is ended or crashes while locked**, the [service](installation.md#service) disconnects the session (Windows shows its sign-in screen, programs keep running) and starts Vitrine locked again. Without the service the watchdog locks Windows (*Watchdog*, `Security.Watchdog`). Vitrine tells it about every lock and unlock directly; deleting the marker file `%LocalAppData%\Vitrine\locked` does not stop it.
 
 ## Unlocking
 
@@ -149,7 +149,7 @@ own (like the Windows sign-in screen does) and switches to it when locking:
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/unlock-dark.png">
-        <img alt="Unlock dialog: initials, name, “Locked since 10:42 · computer name”, the method switch Password and Hello, the fields User name and Password, and the buttons Cancel and Unlock." src="assets/screenshots/unlock-light.png" width="290">
+        <img alt="Unlock dialog: initials, name, “Locked since 10:42 · computer name”, the method switch Microsoft, Password and Hello, the fields User name and Password, and the buttons Cancel and Unlock." src="assets/screenshots/unlock-light.png" width="290">
       </picture>
       <br><sub><b>Windows password</b></sub>
     </td>
@@ -158,7 +158,7 @@ own (like the Windows sign-in screen does) and switches to it when locking:
         <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/sign-entra-dark.png">
         <img alt="Signature dialog with Microsoft selected: “The Microsoft sign-in opens…” and the button “Continue with Microsoft”." src="assets/screenshots/sign-entra-light.png" width="290">
       </picture>
-      <br><sub><b>Microsoft Entra ID</b> – unlocking and signatures, through the Windows account broker (<a href="entra-id.md">set up</a>)</sub>
+      <br><sub><b>Microsoft Entra ID</b> – unlocking and signatures, in Vitrine's own sign-in window (<a href="entra-id.md">set up</a>)</sub>
     </td>
     <td width="33%" valign="top">
       <picture>
@@ -185,7 +185,7 @@ The lock shortcut opens the dialog in every mode; modifier keys alone open nothi
 > <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>, any key or click opens the dialog, and the notice bar says so (since
 > 1.0.1; before, unlocking was impossible).
 
-**The dialog** (*Vitrine – Unlock*) appears on the monitor with the mouse pointer: initials, name, *Locked since HH:mm · computer*, and optionally a company logo (`Appearance.LogoPath`, PNG or JPG). With more than one method there is a switch **Microsoft · Password · Hello · PIN** (or the name of a plugin). For Microsoft and Hello the button reads *Continue with Microsoft* or *Continue with Hello*, otherwise *Unlock*. Footer: *Sign-ins are recorded in the audit log.*
+**The dialog** (*Vitrine – Unlock*) appears on the monitor with the mouse pointer: initials, name, *Locked since HH:mm · computer*, and optionally a company logo (`Appearance.LogoPath`, PNG or JPG). With more than one method there is a switch **Microsoft · Password · Hello · Windows · Key · PIN** with the methods that are set up (or the name of a plugin). For Microsoft and Hello the button reads *Continue with Microsoft* or *Continue with Hello*, otherwise *Unlock*. Footer: *Sign-ins are recorded in the audit log.*
 
 **Keyboard** (since 1.0.1). With a password or PIN field, the dialog shows *Caps Lock is on* while it is, and *Keyboard: name* with the active keyboard layout if Windows has more than one (the name comes from Windows, in the language of Windows). It only shows them: to change the layout, press <kbd>Alt</kbd>+<kbd>Shift</kbd> if that shortcut is set up in Windows; <kbd>Win</kbd>+<kbd>Space</kbd> is blocked like all Windows keys.
 
@@ -222,9 +222,9 @@ The same dialog appears as *Vitrine – Administrator* with the button *Confirm*
 
 ## Settings window
 
-Open it with the gear icon in the flyout, *Settings…* in the right-click menu or `Vitrine.exe --settings`. If *Settings for administrators only* is on (default) and the signed-in person is not a configuration administrator (by default: an administrator), Vitrine first asks for an [administrator](sign-in.md). An [auditor](roles-and-governance.md#roles) who confirms gets only the page *Audit log*, read-only. While locked the settings cannot be opened.
+Open it with the gear icon in the flyout, *Settings…* in the right-click menu or `Vitrine.exe --settings`. If *Settings for administrators only* is on (default) and the signed-in person is not a configuration administrator (by default: an administrator), Vitrine first asks for an [administrator](sign-in.md). An [auditor](roles-and-governance.md#roles) who confirms gets the pages *Audit log*, *Security keys* and *About*, read-only. While locked the settings cannot be opened.
 
-The window *Vitrine – Settings* has ten pages; *About* is at the bottom of the navigation.
+The pages of the window *Vitrine – Settings*, in the order of the navigation; *About* is at the bottom.
 
 <table>
   <tr>
@@ -268,6 +268,22 @@ The window *Vitrine – Settings* has ten pages; *About* is at the bottom of the
       </picture>
     </td>
     <td valign="top">
+      <sub><b>Roles</b></sub><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-roles-dark.png">
+        <img alt="Settings › Roles: Configuration administrators, Security key registration, Auditors and Local administrators hold all roles." src="assets/screenshots/settings-roles-light.png" width="448">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <sub><b>Security keys</b></sub><br>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-keys-dark.png">
+        <img alt="Settings › Security keys: two registered keys with Revoke, one revoked key, Register key, and the rules RP ID and Register for oneself." src="assets/screenshots/settings-keys-light.png" width="448">
+      </picture>
+    </td>
+    <td valign="top">
       <sub><b>Microsoft Entra ID</b></sub><br>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-entra-dark.png">
@@ -280,7 +296,7 @@ The window *Vitrine – Settings* has ten pages; *About* is at the bottom of the
       <sub><b>Audit log</b></sub><br>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-audit-dark.png">
-        <img alt="Settings › Audit log: Write the audit log, Folder, Copy on a network share, Windows event log, and the latest entries with Verify chain and Open folder." src="assets/screenshots/settings-audit-light.png" width="448">
+        <img alt="Settings › Audit log: “Written and signed by the service”, Write the audit log, Folder, Copy on a network share, Windows event log, and the latest entries with Log report, Authorization report, Verify chain and Open folder." src="assets/screenshots/settings-audit-light.png" width="448">
       </picture>
     </td>
     <td valign="top">

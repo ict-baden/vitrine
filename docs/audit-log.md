@@ -22,7 +22,7 @@ the user's session without a key, as before: **not Part 11 capable** – see [Wi
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-audit-dark.png">
-    <img alt="Settings › Audit log: hash chain, copy on a network share, latest entries and the result of Verify chain." src="assets/screenshots/settings-audit-light.png" width="760">
+    <img alt="Settings › Audit log: “Written and signed by the service” with the key fingerprint, copy on a network share, and the latest entries with Log report, Authorization report and Verify chain." src="assets/screenshots/settings-audit-light.png" width="760">
   </picture>
 </p>
 
@@ -52,7 +52,7 @@ JSON Lines: one JSON object per line, UTF-8, line end LF. Fields that are empty 
 
 | Field | Content |
 |---|---|
-| `V` | format of the line: `3` written and signed by the service (since #15); `2` written by Vitrine in the session (since 2026-10-21, and without the service); missing in lines written before (format 1) – see [Hash chain](#hash-chain) |
+| `V` | format of the line: `3` written and signed by the service (since 0.2.0); `2` written by Vitrine in the session (since 2026-10-21, and without the service); missing in lines written before (format 1) – see [Hash chain](#hash-chain) |
 | `Seq` | sequence number. Format 1/2: within the file, starting at 1. Format 3: continues across all monthly files of the computer, without gaps |
 | `Time` | time in **UTC**, ISO 8601 (`2026-10-19T08:15:02.1234567+00:00`), taken from the computer's clock – in format 3 by the service, when it writes the line |
 | `ClientTime` | format 3 only: the time reported by the session app, when the entry waited because the service was not reachable (differs by more than 5 s). Not checked by the service |
@@ -133,7 +133,7 @@ Vitrine does this before it sends the entry, the service again before it writes 
 | `AgentStartFailed` | the service could not start Vitrine in a session (it tries again) | `Session <n>: Win32 error …` or `no connection` |
 | `SessionDisconnected` | the service disconnected a session because Vitrine ended while locked | `Session <n>` |
 | `SessionEndRefused` | Windows asked to sign out or restart while the workstation was locked; Vitrine kept the lock and refused (since 2026-10-21, see [Limitations](limitations.md)) | `Logoff` or `Shutdown` |
-| `AuditFormatSwitched` | the service writes and signs the log from here on: first signed line on the computer, or the first one after lines in format 1/2 in the same file (#15) | `Format 2 -> 3: entries are now written and signed by the service, key <id>` |
+| `AuditFormatSwitched` | the service writes and signs the log from here on: first signed line on the computer, or the first one after lines in format 1/2 in the same file (since 0.2.0) | `Format 2 -> 3: entries are now written and signed by the service, key <id>` |
 | `AuditKeyRotated` | the service changed its key (`--rotate-audit-key`); this line is still signed with the old key | `Key <old> -> <new>` |
 | `AuditDirectoryChanged` | the service writes to another folder from here on (since 1.0.1): last line in the old folder and first line in the new one – [Changing the folder](#changing-the-folder) | `Audit log continues in <folder>`, `Audit log continued from <folder>, sequence <n>`, `Audit log moved from <folder> to <folder>, continued in the same files` |
 | `UnlockBypass` | unlocked through the [emergency sign-in](roles-and-governance.md#emergency-sign-in) (since 0.5.0); always also a warning in the Windows event log | `Locked for hh:mm:ss`; `Data.reason` = the reason, `Data.emergency` = `true` |
@@ -195,7 +195,7 @@ flowchart LR
 
 ## Signed audit log (format 3)
 
-Since #15, the service "ICT-Baden Vitrine" (LocalSystem) writes the audit log when it supervises the sessions (MSI
+Since 0.2.0, the service "ICT-Baden Vitrine" (LocalSystem) writes the audit log when it supervises the sessions (MSI
 default, `install.ps1` without `-NoService`). Vitrine in the session no longer writes files; it sends each entry over
 the pipe `\\.\pipe\ICT-Baden.Vitrine.Audit` to the service.
 
@@ -257,14 +257,17 @@ it has checked the sign-in, and the `SignatureGranted` entry takes person and me
 |---|---|---|
 | Windows password | the app sends user name, domain and password over the pipe (ACL: SYSTEM, administrators and the connecting user's own pipe instance); the **service calls `LogonUser`** itself and takes the account from the resulting token. The app no longer calls `LogonUser` for signatures | `verified` |
 | Microsoft Entra ID | the app gets a one-time **nonce** from the service, signs in with MSAL (nonce sent to Microsoft) and passes the **ID token**; the service checks its RS256 signature against the keys of the tenant (`https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys`), issuer, audience (`Entra.ClientId` of the device configuration), validity, that it was issued in the last 10 minutes and has not been used before, that it carries **its nonce** for this session, and that **`auth_time`** is present and – with `Entra.ForceFreshSignIn` – after the request, and within `Entra.MaxAuthAgeSeconds`; then the same rules as Vitrine (allowed tenants, authentication context). Details: [Entra ID › Signatures checked by the service](entra-id.md#signatures-checked-by-the-service) | `verified` |
+| Security key (`fido`, since 0.5.0) | the service issues the challenge and checks the answer itself: signature, PIN, counter, status and model of the key, then the account it was registered for ([Security keys › Signatures](security-keys.md#signatures)) | `verified` |
 | Windows Hello | cannot be checked by the service (the confirmation happens in the session). The service records the **session user** as the person – Hello can only confirm the session user anyway | `client` |
+| Windows sign-in dialog (`windowslogon`) | cannot be checked by the service (the logon happens in the session) | `client` |
 | Plugins | cannot be checked by the service; person as reported by the plugin. Shared secrets are refused | `client` |
 | Shared unlock password | refused for signatures (as before) | – |
 
 Failed checks are written by the service itself (`SignatureFailed`; `verified` when the service checked the sign-in,
 `client` when it refused a method it cannot check – shared password, unknown method, a plugin or Windows Hello that is
 not in `Unlock.Methods`); at most 10 checks per session and minute (VIT-0314). Tickets are valid for 2 minutes and only once (VIT-0313). Signatures with `client` assurance are not
-checked by the service: **for 21 CFR Part 11 electronic signatures, use the Windows password or Microsoft Entra ID**.
+checked by the service: **for 21 CFR Part 11 electronic signatures, use the Windows password, Microsoft Entra ID or a
+registered security key**.
 The interface answer contains `assurance` so the requesting application can refuse others ([Interface](interface.md#electronic-signature)).
 
 The service must reach `https://login.microsoftonline.com` as the computer (account SYSTEM) for Microsoft signatures;
@@ -562,7 +565,7 @@ register the new one. If neither source is registered, no event log entries are 
 - a **deleted** monthly file (VIT-0306 – needs the anchors; VIT-0309 at the following month);
 - a file **from another month** put in place of this one (VIT-0307);
 - a signature entry that the session app made up: the service only writes `SignatureGranted` with a ticket from its own
-  check of the sign-in; for Windows password and Entra ID that check is the service's own (`verified`).
+  check of the sign-in; for Windows password, Entra ID and security keys that check is the service's own (`verified`).
 
 **Not detected – and what remains:**
 

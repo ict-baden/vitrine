@@ -420,6 +420,10 @@ public sealed class SettingsWindowTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public void Seiten_der_Doku_sind_die_des_Fensters() =>
+        Assert.Equal(SettingsWindow.Pages, Infrastructure.RepositoryTests.SettingsPagesInDocs());
+
     private static SettingCard Card(DependencyObject root, string path) => Cards(root).Single(c => c.PolicyPath == path);
 
     private static IEnumerable<SettingCard> Cards(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()

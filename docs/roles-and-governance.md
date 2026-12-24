@@ -64,7 +64,7 @@ registration, emergency sign-in – unless they are in a role group.
 
 > [!IMPORTANT]
 > **Trade-off.** This separates duties inside Vitrine, not on the computer. A local administrator can still stop the
-> service, end Vitrine with Task Manager (the watchdog or the service then lock Windows), edit
+> service, end Vitrine with Task Manager (the service then disconnects a locked session, the watchdog locks Windows), edit
 > `%ProgramData%\ICT-Baden\Vitrine\config.json` or set policies. Limit and record administrator access to GxP
 > workstations ([GxP › Points for your assessment](gxp.md#points-for-your-assessment)).
 

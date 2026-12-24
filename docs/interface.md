@@ -141,12 +141,12 @@ sequenceDiagram
 | `user` | account name of the person who signed: UPN for Entra, `DOMAIN\name` for Windows password and Hello, as returned by a plugin |
 | `displayName` | display name |
 | `userId` | Entra object ID or Windows SID |
-| `tenantId` | Entra tenant; `null` for Windows password and Hello |
-| `method` | `entra`, `windows`, `hello`, `windowslogon` or a plugin ID |
+| `tenantId` | Entra tenant, or what a plugin reports; otherwise `null` |
+| `method` | `entra`, `windows`, `hello`, `windowslogon`, `fido` or a plugin ID |
 | `time` | time of the **response** (UTC), not the time stamp of the audit entry |
 | `reason`, `meaning` | as requested (after cleaning, see [limits](#errors-and-limits)); `meaning` is `null` if not sent |
 | `auditSeq`, `auditHash` | `Seq` (as a string) and `Hash` of the `SignatureGranted` entry – they link the signature to the [audit log](audit-log.md) |
-| `assurance` | what the audit entry vouches for (since #15): `verified` – the service checked the sign-in itself (Windows password, Microsoft Entra ID); `client` – reported by Vitrine in the session, not checked by the service (Windows Hello, plugins); `local` – no service, the log is not Part 11 capable. An application that needs 21 CFR Part 11 signatures should accept only `verified` ([Audit log › Electronic signatures](audit-log.md#electronic-signatures)) |
+| `assurance` | what the audit entry vouches for (since 0.2.0): `verified` – the service checked the sign-in itself (Windows password, Microsoft Entra ID, security key); `client` – reported by Vitrine in the session, not checked by the service (Windows Hello, Windows sign-in dialog, plugins); `local` – no service, the log is not Part 11 capable. An application that needs 21 CFR Part 11 signatures should accept only `verified` ([Audit log › Electronic signatures](audit-log.md#electronic-signatures)) |
 
 **Who may sign:** any person with a successful **personal** sign-in, including someone other than the session user.
 `Unlock.Allowed`, groups and accounts do not apply; `Unlock.AllowedDomains` and the Entra tenant check do. The shared

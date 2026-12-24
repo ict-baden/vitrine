@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Vitrine – transparent screen lock for Windows. Look, don't touch: programs stay visible and keep running. Unlock with Windows Hello or password, sign with Microsoft Entra ID." width="100%">
+  <img src="docs/assets/banner.png" alt="Vitrine. Look, don't touch. Transparent screen lock for Windows – programs stay visible and keep running. Unlock with a FIDO2 key, Microsoft Entra ID, Windows Hello or password." width="100%">
 </p>
 
 <p align="center">
@@ -48,10 +48,10 @@ Vitrine is an open-source alternative for organisations that use commercial tran
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/unlock-dark.png">
-        <img alt="Unlock dialog with the method switch Password and Hello, the fields User name and Password, and the Unlock button." src="docs/assets/screenshots/unlock-light.png" width="290">
+        <img alt="Unlock dialog with the method switch Microsoft, Password and Hello, the fields User name and Password, and the Unlock button." src="docs/assets/screenshots/unlock-light.png" width="290">
       </picture>
-      <br><b>Unlock with Windows, sign with Microsoft Entra ID</b><br>
-      Unlock with Microsoft Entra ID, the Windows password, the Windows sign-in dialog or Windows Hello. Microsoft sign-in runs in Vitrine's own sign-in window, which remembers nothing between people: FIDO2 security keys and passkeys, Authenticator, MFA – so on a shared workstation anyone in a local or Entra group can unlock with their own key.
+      <br><b>Unlock with your own sign-in</b><br>
+      Unlock with Microsoft Entra ID, a FIDO2 key registered for Vitrine, the Windows password, the Windows sign-in dialog or Windows Hello. Microsoft sign-in runs in Vitrine's own sign-in window, which remembers nothing between people: FIDO2 security keys and passkeys, Authenticator, MFA – so on a shared workstation anyone in a local or Entra group can unlock with their own key.
     </td>
     <td width="33%" valign="top">
       <picture>
@@ -74,10 +74,10 @@ Vitrine is an open-source alternative for organisations that use commercial tran
     <td valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/settings-audit-dark.png">
-        <img alt="Settings › Audit log: folder, copy on a network share, Windows event log, and the latest entries with “Verify chain”." src="docs/assets/screenshots/settings-audit-light.png" width="290">
+        <img alt="Settings › Audit log: “Written and signed by the service”, folder, copy on a network share, Windows event log, and the latest entries with “Log report”, “Authorization report” and “Verify chain”." src="docs/assets/screenshots/settings-audit-light.png" width="290">
       </picture>
       <br><b>Tamper-evident audit log</b><br>
-      Every lock, unlock, failed attempt and signature with time (UTC), person and method. The service writes it and signs every entry (users can only read); sequence numbers and an anchor outside the file make changes, gaps and a cut-off end visible. A copy on a network share and the Windows event log add independent records.
+      Every lock, unlock, failed attempt and signature with time (UTC), person and method. The service writes it and signs every entry (users can only read); sequence numbers and an anchor outside the file make changes, gaps and a cut-off end visible. A copy on a network share and the Windows event log add independent records. A report of any period, as HTML and CSV, for the periodic review.
     </td>
     <td valign="top">
       <picture>
@@ -102,8 +102,12 @@ Vitrine is an open-source alternative for organisations that use commercial tran
     <td valign="top"><b>Ctrl + Alt + Del restricted</b><br>Task Manager, Sign out, Change a password, the power button and Lock are hidden while locked (set by the service)</td>
   </tr>
   <tr>
-    <td valign="top"><b>Managed centrally</b><br>ADMX/ADML (English and German) with 76 policies for Group Policy and Intune; values set by policy are locked in the settings</td>
+    <td valign="top"><b>Managed centrally</b><br>ADMX/ADML (English and German) with 76 policies for Group Policy and Intune; values set by policy are locked in the settings, and a running Vitrine takes over changes within about a minute, also while locked</td>
     <td valign="top"><b>Failed attempts</b><br>Growing waiting time, and optionally lock Windows, sign out or shut down after too many attempts</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Roles and reviews</b><br>Separate groups for configuration, key registration and review; emergency sign-in with a reason; <a href="docs/audit-log.md#report-for-review">log report</a> and <a href="docs/roles-and-governance.md#authorization-report">authorization report</a> for auditors without administrator rights</td>
+    <td valign="top"><b>Security keys</b><br>FIDO2 keys registered for Vitrine, on one computer or for the whole domain in Active Directory, checked by the service – also without network and without an Entra app: <a href="docs/security-keys.md">Security keys</a></td>
   </tr>
   <tr>
     <td valign="top"><b>Plugins and scripts</b><br>Own sign-in adapters (e.g. for a GxP user management) and commands on lock, unlock, failed attempt and dialog</td>
@@ -118,7 +122,7 @@ Vitrine is an open-source alternative for organisations that use commercial tran
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/settings-home-dark.png">
         <img alt="Settings › Overview: status “Ready – not locked” with “Lock now”, tiles for shortcut, automatic lock and sign-in methods, and notices." src="docs/assets/screenshots/settings-home-light.png" width="448">
       </picture>
-      <br><sub><b>Settings</b> – nine pages, from Overview to About. <a href="docs/usage.md#settings-window">Page by page →</a></sub>
+      <br><sub><b>Settings</b> – from Overview to About. <a href="docs/usage.md#settings-window">Page by page →</a></sub>
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -144,7 +148,7 @@ Vitrine is an open-source alternative for organisations that use commercial tran
 | [SHA256SUMS.txt](https://github.com/ict-baden/vitrine/releases/download/latest/SHA256SUMS.txt) | Checksums of all files. |
 
 > [!IMPORTANT]
-> **Not code-signed yet.** Until code signing is set up for ICT Baden, Windows SmartScreen warns when you start `Vitrine.exe` or the MSI. Check the download against `SHA256SUMS.txt` first: [Installation › Verifying the download](docs/installation.md#verifying-the-download).
+> **Not code-signed yet.** Until code signing is set up for ICT Baden, Windows SmartScreen warns when you start `Vitrine.exe` or the MSI. Check the download first, with its build provenance or `SHA256SUMS.txt`: [Installation › Verifying the download](docs/installation.md#verifying-the-download).
 
 **② Start and lock** – After the MSI install, the service starts Vitrine at once in every signed-in session (with `SERVICE=0`: at the next sign-in, or now from the Start menu). Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> or click the tray icon. Without further setup, the unlock dialog offers the Windows password and, where set up, Windows Hello. For Microsoft Entra ID (unlocking, e-signatures and administrator confirmation), register an app in Entra ID: **[Entra ID setup →](docs/entra-id.md)**
 
@@ -157,6 +161,7 @@ Vitrine.exe                         start in the notification area
 Vitrine.exe --lock                  lock now
 Vitrine.exe --settings              open the settings
 Vitrine.exe --verify-log <file>     verify an audit log: signatures, chain, anchors (exit code 0 = intact, 2 = changed)
+Vitrine.exe --audit-report <file>   report of the audit log for a period, HTML and CSV (default: last month)
 Vitrine.exe --export-audit-key <f>  public key of the audit log for a reviewer
 Vitrine.exe --help                  short reference; an unknown switch ends with exit code 3
 ```
@@ -167,7 +172,7 @@ All switches, the screen saver mode and examples for scheduled tasks: **[Command
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="docs/installation.md"><b>Installation</b></a><br><sub>MSI, single exe, ZIP with script, silent install, Intune and GPO, ADMX, checksums, upgrading from earlier builds, test checklist</sub></td>
+    <td width="50%" valign="top"><a href="docs/installation.md"><b>Installation</b></a><br><sub>MSI, single exe, ZIP with script, silent install, Intune and GPO, ADMX, checking the download, upgrading from earlier builds, what is tested and what is not</sub></td>
     <td width="50%" valign="top"><a href="docs/usage.md"><b>Usage</b></a><br><sub>Notification area, locking, unlocking, signatures, every settings page, About window and language</sub></td>
   </tr>
   <tr>
@@ -179,7 +184,7 @@ All switches, the screen saver mode and examples for scheduled tasks: **[Command
     <td valign="top"><a href="docs/entra-id.md"><b>Microsoft Entra ID</b></a><br><sub>App registration, roles, groups, Conditional Access, test sign-in</sub></td>
   </tr>
   <tr>
-    <td valign="top"><a href="docs/audit-log.md"><b>Audit log</b></a><br><sub>Format, signatures, hash chain, keys, verification, network copy, event log</sub></td>
+    <td valign="top"><a href="docs/audit-log.md"><b>Audit log</b></a><br><sub>Format, signatures, hash chain, keys, verification, report for review, network copy, event log</sub></td>
     <td valign="top"><a href="docs/interface.md"><b>Interface and e-signatures</b></a><br><sub>Named pipe, commands, signature flow, events, PowerShell client</sub></td>
   </tr>
   <tr>
@@ -202,7 +207,7 @@ All switches, the screen saver mode and examples for scheduled tasks: **[Command
 
 ## Limits, honestly
 
-- **Not yet tested on real devices (1.0.1).** Vitrine is built and unit-tested in GitHub Actions, but has not yet been tested end to end on real devices – Entra ID with MFA, Windows Hello, Remote Desktop, multiple monitors and the MSI on a clean machine are still open. See the [checklist](docs/installation.md#tested-so-far--still-to-test-on-real-devices).
+- **Not yet tested on real devices (1.0.1).** Vitrine is built and unit-tested in GitHub Actions, and every release is installed, updated and removed there on a Windows server. It has not yet been tested end to end on real devices – the lock as a standard user, Entra ID with MFA, Windows Hello, security keys, Remote Desktop and multiple monitors are still open. See the [list of what is tested and what is open](docs/installation.md#tested-so-far--still-to-test-on-real-devices).
 - **Ctrl + Alt + Del cannot be intercepted** by any application. Vitrine only hides Task Manager, Sign out, Change a password, the power button and *Lock* there (and switches off <kbd>Win</kbd>+<kbd>L</kbd> while locked); *Switch user* remains. This needs the service: Windows does not let standard users set these values, so without it (`SERVICE=0`, single exe) the entries stay visible (VIT-0164).
 - **Vitrine runs as a normal user process, supervised by a service.** Another process of the same user can end it; the service *ICT-Baden Vitrine* then disconnects the session if it was locked and starts Vitrine again. Without the service only the watchdog remains. Administrators can stop both.
 - **Transparent means visible.** Choose *Covered* for confidential content.

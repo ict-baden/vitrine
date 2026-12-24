@@ -61,7 +61,7 @@ Locks immediately with the configured appearance (`Appearance.Visual`). See the 
 
 Opens the settings window – same as the gear icon in the flyout.
 
-### `--verify-log <file|folder> [--keys <file>]`
+### `--verify-log <file|folder> [--keys <file>] [--quiet]`
 
 Checks one audit log file (`audit-yyyy-MM.jsonl`, also a network copy `<COMPUTER>-audit-yyyy-MM.jsonl`) or all monthly files of a folder and shows the result in a message box. Signed lines (format 3, written by the service) are checked with the public keys from `--keys` (a file from `--export-audit-key`), otherwise from `audit-keys.json` next to the file, otherwise from the registry of this computer; on the computer that wrote the log, the anchors of the service are checked too (cut-off end, deleted or swapped file) – details in [Audit log › Verifying](audit-log.md#verifying):
 
@@ -71,7 +71,9 @@ Checks one audit log file (`audit-yyyy-MM.jsonl`, also a network copy `<COMPUTER
   - `Line N (sequence S): chain broken – the entry before it is missing or was changed. (VIT-0021)`
   - `Line N (sequence S): the content was changed. (VIT-0022)`
   - `The log file cannot be read: … (VIT-0023)` – also exit code 2.
-  - format 3: VIT-0301 to VIT-0310 (signature, key, sequence, anchor, missing file, month, unsigned line) – [Error codes](error-codes.md#vit-03xx--audit-service-and-signed-audit-log).
+  - format 3: VIT-0301 to VIT-0310 and VIT-0324 (signature, key, sequence, anchor, missing file, month, unsigned line) – [Error codes](error-codes.md#vit-03xx--audit-service-and-signed-audit-log).
+
+Every Windows user who can read the file can check it; no administrator rights are needed. The message box waits until it is closed. With `--quiet` there is no message box, only the exit code – use that in scheduled tasks and monitoring. A chain break does not always mean tampering: a last line that could not be read, lines from the per-user fallback folder in a network copy, or the switch from an earlier build also break the chain (several sessions writing into the same file no longer do) – see [Audit log](audit-log.md) and [Installation › Upgrading](installation.md#upgrading-from-earlier-builds-100-and-older).
 
 ### `--export-audit-key [<file>]`
 
@@ -80,7 +82,6 @@ Writes the public keys of the audit log of this computer (ID, SHA-256 fingerprin
 ### `--rotate-audit-key`
 
 Asks the service to create a new key for the audit log. The service writes an `AuditKeyRotated` entry with the new public key, signed with the old key, and signs everything after it with the new one; `audit-keys.json` then lists both. Must be started **as administrator** (VIT-0142 otherwise); the service must be running (VIT-0300). Shows the new fingerprint; exit code **0**, **1** on failure.
-Every Windows user who can read the file can check it; no administrator rights are needed. The message box waits until it is closed. With `--quiet` there is no message box, only the exit code – use that in scheduled tasks and monitoring. A chain break does not always mean tampering: a last line that could not be read, lines from the per-user fallback folder in a network copy, or the switch from an earlier build also break the chain (several sessions writing into the same file no longer do) – see [Audit log](audit-log.md) and [Installation › Upgrading](installation.md#upgrading-from-earlier-builds-100-and-older).
 
 ### `--register-eventlog`
 
@@ -122,7 +123,7 @@ configuration administrator or auditor may run it, checked with the groups of th
 
 ### `--screenshots <folder> [--theme light|dark]`
 
-Draws every window of the real application with sample data as PNG files: `settings-<page>-<light|dark>.png` for the nine settings pages (`home`, `lock`, `unlock`, `look`, `security`, `entra`, `audit`, `integration`, `info`), `about-*`, `tray-*`, `unlock-*`, `unlock-error-*`, `sign-*`, `sign-entra-*`, `lock-*`, `lock-masked-*` and `blank-*`. Paths in the pictures are the defaults of an installation, not those of the computer that draws them. One run draws one language (the UI language, e.g. set with `VITRINE_LANGUAGE`) and one colour scheme (`--theme`, default light). English goes to `<folder>` (the source of `docs/assets/screenshots`), every other language to `<folder>\<language>`.
+Draws every window of the real application with sample data as PNG files: `settings-<page>-<light|dark>.png` for all pages of the settings window (`home`, `lock`, `unlock`, `look`, `security`, `roles`, `keys`, `entra`, `audit`, `integration`, `info`), `about-*`, `tray-*`, `unlock-*`, `unlock-error-*`, `sign-*`, `sign-entra-*`, `lock-*`, `lock-masked-*` and `blank-*`. Paths in the pictures are the defaults of an installation, not those of the computer that draws them. One run draws one language (the UI language, e.g. set with `VITRINE_LANGUAGE`) and one colour scheme (`--theme`, default light). English goes to `<folder>` (the source of `docs/assets/screenshots`), every other language to `<folder>\<language>`.
 
 This mode never locks, installs no keyboard or mouse hooks, and neither reads nor writes the real configuration or audit log; it works in a temporary folder that it deletes afterwards. Exit code **0**, or **1** on an error (written to standard error). Details: [Development](development.md).
 

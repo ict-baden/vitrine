@@ -111,6 +111,50 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Doku_nennt_keine_Nummern_aus_dem_frueheren_Repo()
+    {
+        // „PR #7“ oder „since #15“ meinten das Repo vor der Veröffentlichung; hier sind es Dependabot-PRs oder gar nichts
+        var pages = new[] { Path.Combine(RepoPaths.Root, "README.md") }.Concat(RepoPaths.Files("docs", "*.md"));
+        var hits = pages.SelectMany(f => Regex.Matches(File.ReadAllText(f), @"(?<![\w/`(&])#\d+\b|\(#\d+\)").Select(m => $"{Path.GetFileName(f)}: {m.Value}")).ToList();
+        Assert.True(hits.Count == 0, string.Join("\n", hits));
+    }
+
+    [Fact]
+    public void Jede_Einstellungsseite_hat_Bilder_in_der_Doku()
+    {
+        // Prüfung vom 2026-12-23: Für „Rollen“ und „Sicherheitsschlüssel“ (seit 0.5.0) gab es keine Bilder, und README, usage.md
+        // und command-line.md nannten neun bzw. zehn Seiten statt elf. Dass die Liste stimmt, prüft SettingsWindowTests.
+        var usage = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/usage.md"));
+        var pages = SettingsPagesInDocs();
+        Assert.Contains("keys", pages);
+        foreach (var page in pages)
+            foreach (var theme in new[] { "light", "dark" })
+                Assert.True(File.Exists(Path.Combine(RepoPaths.Root, $"docs/assets/screenshots/settings-{page}-{theme}.png")), $"settings-{page}-{theme}.png fehlt");
+        // „Info“ zeigt usage.md mit dem Info-Fenster
+        foreach (var page in pages.Where(p => p != "info")) Assert.Contains($"settings-{page}-light.png", usage);
+        foreach (var file in new[] { "README.md", "docs/usage.md", "docs/command-line.md" })
+            Assert.DoesNotMatch(@"\b(?:\d+|eight|nine|ten|eleven|twelve) (?:settings )?pages\b", File.ReadAllText(Path.Combine(RepoPaths.Root, file)));
+    }
+
+    /// <summary>Seiten der Einstellungen, wie docs/command-line.md sie bei --screenshots aufzählt.</summary>
+    internal static List<string> SettingsPagesInDocs()
+    {
+        var list = Regex.Match(File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/command-line.md")), @"pages of the settings window \((?<p>[^)]+)\)");
+        Assert.True(list.Success, "docs/command-line.md: Liste der Seiten fehlt");
+        return Regex.Matches(list.Groups["p"].Value, "`(?<n>[a-z]+)`").Select(m => m.Groups["n"].Value).ToList();
+    }
+
+    [Fact]
+    public void Banner_und_Alternativtext_sagen_dasselbe()
+    {
+        var banner = File.ReadAllText(Path.Combine(RepoPaths.Root, "tools/banner/banner.html"));
+        var text = Regex.Match(banner, @"<div class=""sub"">(?<t>[^<]+)</div>").Groups["t"].Value;
+        Assert.Contains("programs stay visible", text);
+        var alt = Regex.Match(File.ReadAllText(Path.Combine(RepoPaths.Root, "README.md")), @"banner\.png"" alt=""(?<t>[^""]+)""").Groups["t"].Value;
+        Assert.EndsWith(text, alt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Vorlagen_fuer_Issues_nutzen_vorhandene_Labels()
     {
         // „fehler“ und „wunsch“ gab es im Repo nie, GitHub ließ sie ohne Meldung weg

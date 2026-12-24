@@ -70,7 +70,7 @@ service's check. Windows only hashes the `clientDataJSON`; the service checks ty
 ## Setting it up
 
 1. Register keys for the people who should use them – [below](#registering-a-key).
-2. Switch on **Security key** under *Settings › Unlocking › Sign-in methods*, or add `fido` to `Unlock.Methods`
+2. Switch on **Security key** under *Settings › Unlock › Sign-in methods*, or add `fido` to `Unlock.Methods`
    (policy *Sign-in methods*). The method is **off by default**.
 3. Optionally set the rules on the page *Security keys* or by policy (category *Security keys*): allowed models,
    keys per person, failed attempts, offline time.
@@ -118,9 +118,10 @@ Revoke keys that are lost, of people who left, and after VIT-0408.
 ## Signing in
 
 In the unlock dialog the person chooses **Key** (tooltip *Security key*) and *Continue with Key*. Windows shows its
-security dialog: insert the key or hold it to the NFC reader, enter the PIN, touch the key. The covers become
-click-through while the Windows dialog is open, as with Windows Hello (2-minute limit). With the separate lock desktop (`Lock.Mode = Desktop`) Vitrine switches back to the Windows desktop for the
-sign-in, as for Windows Hello and Microsoft – the Windows security dialog only appears there.
+security dialog: insert the key or hold it to the NFC reader, enter the PIN, touch the key. While the Windows dialog is
+open (2-minute limit), the covers still catch clicks but lie below it, as with Windows Hello. With the separate lock
+desktop (`Lock.Mode = Desktop`) Vitrine switches back to the Windows desktop for the sign-in, as for Windows Hello and
+Microsoft – the Windows security dialog only appears there.
 
 All active keys of the current RP ID are passed to Windows (`allowCredentials`). With more than 16 keys, Vitrine asks
 in groups of 16; if the key presented holds none of a group, the next group follows – the person then touches the key
@@ -366,8 +367,8 @@ reason and meaning.
 - **Active Directory store:** signature counters (copied-key detection) and failed-attempt counters are per computer;
   offline computers see revocations made elsewhere only after their next synchronization; changing `Fido.Store` needs a
   restart of the service.
-- The Windows security dialog is a separate process; while it is open the covers are click-through like for Windows
-  Hello (see [Sign-in › Input while the Microsoft or Hello window is open](sign-in.md#input-while-the-microsoft-or-hello-window-is-open)).
+- The Windows security dialog is a separate process; while it is open the covers are not above all windows, as for Windows
+  Hello (see [Limitations › How the lock works](limitations.md#how-the-lock-works) and [Sign-in › Input while the Microsoft or Hello window is open](sign-in.md#input-while-the-microsoft-or-hello-window-is-open)).
 
 ## Settings
 

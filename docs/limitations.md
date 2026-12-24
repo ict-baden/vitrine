@@ -213,13 +213,13 @@ Without the service (single exe, `SERVICE=0`, or the service stopped) Vitrine la
 |---|---|
 | **Transparent** | also means visible. Use *Covered* for confidential content. |
 | **Same-user processes** | Any program running as the session user (started before the lock) can end Vitrine (with the service: the session is then disconnected), send input to other windows with `SendInput`, use the local interface and read the device configuration. It can also run its own code inside a `Vitrine.exe` it starts itself: Vitrine ignores `DOTNET_STARTUP_HOOKS` (since 1.0.1), but .NET still loads a profiler named in the environment variables `CORECLR_ENABLE_PROFILING`, `CORECLR_PROFILER` and `CORECLR_PROFILER_PATH`. Vitrine protects against people at the keyboard, not against malware in the session. |
-| **Remote Desktop** | Instance, mutex and named pipe are per Windows session, so Vitrine also blocks input in an RDP session. With the service, a sign-in, console connect or remote connect starts Vitrine in that session; Vitrine itself has no RDP-specific code. Untested ([test list](installation.md)). |
+| **Remote Desktop** | Instance, mutex and named pipe are per Windows session, so Vitrine also blocks input in an RDP session. With the service, a sign-in, console connect or remote connect starts Vitrine in that session; Vitrine itself has no RDP-specific code. Untested ([test list](installation.md#tested-so-far--still-to-test-on-real-devices)). |
 | **Touch and pen** | not tested; touch input is translated into mouse messages by Windows, pen input may take other paths. |
 | **Windows Hello** | confirms only the signed-in person. Other people sign in with Entra ID or a password. |
 | **Network** | Entra ID sign-in needs a connection. For offline cases keep Windows password (cached logon) or Hello enabled. |
-| **Failed attempts** | By default there is no action after *N* failed attempts (`FailureAction = None`), only the growing waiting time (now kept across dialogs). Unlock, signature and administrator dialogs share one counter; only a successful unlock resets it. Wrong Windows passwords count towards the AD lockout of that account – including the pre-filled session account. Different error messages for disabled, expired or locked-out accounts confirm that the account exists. |
+| **Failed attempts** | By default there is no action after *N* failed attempts (`FailureAction = None`), only the growing waiting time (now kept across dialogs). Unlock, signature and administrator dialogs share one counter; a successful unlock and every new lock reset it. Wrong Windows passwords count towards the AD lockout of that account – including the pre-filled session account. Different error messages for disabled, expired or locked-out accounts confirm that the account exists. |
 | **Entra ID tenant** | Since 2026-10-21 Microsoft sign-in works only with a pinned tenant: a tenant ID (GUID) in `Entra.TenantId` or `Entra.AllowedTenants`. With the default `organizations` and an empty list every Microsoft sign-in is refused (VIT-0117) – before, any work account of any tenant was accepted. Every tenant in the list is trusted equally (also for the administrator role). [Details](entra-id.md) |
-| **Entra ID freshness** | `MaxAuthAgeSeconds` is only checked when the ID token contains `auth_time` (optional claim). Otherwise freshness relies on *Always sign in again*. |
+| **Entra ID freshness** | Unlocking, administrator confirmation and – with the service – signatures need the optional claim `auth_time` in the ID token; without it they are refused (VIT-0180, VIT-0320). Only signatures without the service are accepted without it; `MaxAuthAgeSeconds` then has no effect. |
 | **Identity matching** | Windows sign-ins match the session user by SID. Microsoft sign-ins match it (since 2026-10-21) only by immutable IDs: the `onprem_sid` claim (hybrid accounts; add it as optional claim to the app registration) or the SID Windows derives from the object ID on Entra-joined devices – no longer by the changeable `preferred_username`. On a device with local or domain accounts without `onprem_sid`, a Microsoft sign-in is therefore never "the session user". Allowed users and groups are matched by name, ID or SID as text – across all sign-in methods. A plugin user called like a Windows group or account matches it. |
 | **Unlock password** | a shared secret – bypasses `Unlock.Allowed` and `AllowedDomains`, never valid for signatures or administrator actions. Its PBKDF2 hash is in the device configuration, which every user can read; short passwords can be guessed offline (minimum length 10 since 0.1.0). [Details](sign-in.md) |
 | **Signatures** | require any authenticated personal account (domain restriction applies, allowed users and groups do not). The `requester` is chosen by the calling program; Vitrine shows and logs the real client process next to it. Not offered while the workstation is locked. |
@@ -245,7 +245,7 @@ Still open (see [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt)):
 
 ## Test status
 
-Version 1.0.1 is **not tested on real devices**. All logic outside Windows APIs is covered by unit tests (`tests/Vitrine.Tests`, also on Linux). Still open – see the checklist in [Installation](installation.md): Entra ID sign-in with MFA and Conditional Access (with the new window rule during external sign-in), Windows Hello, Remote Desktop, multiple monitors with different scaling, MSI on a clean machine and as upgrade from a 1.0.0 build, Ctrl+Alt+Del restrictions set by the service (new in 1.0.1) and the watchdog after killing Vitrine, Group Policy with the new ADMX and the legacy path, the device-configuration permission check on an existing installation, and security keys (`fido`, since 0.5.0: WebAuthn calls, the Windows security dialog during the lock, S4U logon against a domain controller, offline groups – the checks themselves are unit-tested).
+Version 1.0.1 is **not tested on real devices**. Logic outside Windows APIs is covered by unit tests (`tests/Vitrine.Tests`, also on Linux), and before every release the CI installs, updates and uninstalls the MSI and the ZIP on a Windows server. What was tested where, and the complete list of what is open: [Installation](installation.md#tested-so-far--still-to-test-on-real-devices). Open are above all: Entra ID sign-in with MFA and Conditional Access (with the new window rule during external sign-in), Windows Hello, Remote Desktop, multiple monitors with different scaling, the MSI on a clean Windows 10 or 11 and as upgrade from a 1.0.0 build, Ctrl+Alt+Del restrictions set by the service (new in 1.0.1) and the watchdog after killing Vitrine, Group Policy with the new ADMX and the legacy path, the device-configuration permission check on an existing installation, and security keys (`fido`, since 0.5.0: WebAuthn calls, the Windows security dialog during the lock, S4U logon against a domain controller, offline groups – the checks themselves are unit-tested).
 
 ## Independent review (2026-10-19)
 
@@ -266,7 +266,7 @@ The reviewers reported 35 findings (plus two positive observations); after mergi
 | Another process could take the pipe name and answer clients | medium | partly fixed: Vitrine detects it (VIT-0210), hands over only to itself; clients must check the server |
 | Requester of a signature is self-declared | medium | partly fixed: real client process shown and logged; no rate limit |
 | Watchdog relied on a user-deletable file | medium | fixed: state via standard input |
-| `MaxAuthAgeSeconds` without effect when `auth_time` is missing | medium | documented |
+| `MaxAuthAgeSeconds` without effect when `auth_time` is missing | medium | documented; since 0.4.0 unlocking is refused without the claim |
 | Unlock password hash readable by all users | medium | mitigated: minimum length 10; documented |
 | Waiting time after failed attempts reset by closing the dialog | low | fixed: kept across dialogs |
 | Several sessions writing one log file broke the hash chain; very long last line restarted it | low | fixed |
@@ -298,24 +298,24 @@ Remaining limits from this review, documented here:
 - **Elevated save.** Any program of the user can start `Vitrine.exe --apply-config` with its own file and checksum; the UAC prompt shows Vitrine. Approve it only when you just saved in the settings.
 - **Repairing folders.** If a user removed the administrators' rights from a folder they created, saving may fail; the administrator has to take ownership manually.
 
-Not yet done: an external penetration test (guideline 09 recommends one before 1.0 for software that controls access) and tests on real devices.
+Not done, also not before 1.0.1: an external penetration test (ICT Baden's own guideline recommends one before 1.0 for software that controls access) and a complete test on real devices.
 
 ## Review (2026-10-20)
 
-A second audit looked at the state after PR #7 (service, covered areas, token pass-through) from four angles: code,
-release, runtime and user interface. PR #7 had been merged without an independent review and without a test on Windows.
+A second audit looked at the state of 2026-10-19 with the service, covered areas and token pass-through, from four angles:
+code, release, runtime and user interface. That change had gone in without an independent review and without a test on Windows.
 The review of its surface – pipe permissions and caller check, `CreateProcessAsUser`, the disconnect and restart
 logic, token scopes and ID-token exposure – found that the service could **never** supervise a standard user (pipe
 permissions), treated sleep as a hang, dropped the tokens it was meant to pass on, and left the lock open after an MSI
-update. Fixed in PR #8 with tests where the logic is in `Vitrine.Core`; the [CHANGELOG](../CHANGELOG.md) lists every
+update. Fixed for 0.1.0 with tests where the logic is in `Vitrine.Core`; the [CHANGELOG](../CHANGELOG.md) lists every
 behaviour change. Independent reviewers then checked the fixes and found further gaps, also fixed: a cancelled or faked
 sign-out ended supervision of a locked session; after a service restart (MSI update) and after reconnecting during the
 restart back-off Vitrine started unlocked; the MSI forgot `SERVICE=0` when updating installations from the earlier
 MSIs; the release did not wait for the MSI installation test; Microsoft-only unlock configurations changed behaviour
 without a warning (now VIT-0016/VIT-0017).
 
-The CI now installs, updates and uninstalls the MSI on a Windows runner and checks that Vitrine connects to the service;
-releases wait for that test. That is still not a test on a real device. **Open, not done by code:**
+Since then the CI installs, updates and uninstalls the MSI on a Windows runner and checks that Vitrine connects to the
+service; releases wait for that test. That is still not a test on a real device. **Open, not done by code:**
 
 - Functional test on real devices: clean Windows 10 1809 and Windows 11, standard user, update and uninstall while
   locked, sleep and hibernate, RDP and fast user switching – checklist in [Installation](installation.md#tested-so-far--still-to-test-on-real-devices).
