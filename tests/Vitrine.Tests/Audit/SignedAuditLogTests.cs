@@ -246,6 +246,42 @@ public sealed class SignedAuditLogTests : IDisposable
     }
 
     [Fact]
+    public void Schreiben_gelingt_waehrend_die_Pruefung_die_Datei_offen_haelt()
+    {
+        var log = Log();
+        for (int i = 0; i < 3; i++) W(log);
+        using var lines = AuditLog.ReadSnapshot(October).GetEnumerator();
+        Assert.True(lines.MoveNext());
+        // Vorher null nach 40 Versuchen: „being used by another process“ – und die Signatur abgelehnt
+        Assert.NotNull(W(log, AuditEventType.Unlocked));
+        int read = 1;
+        while (lines.MoveNext()) read++;
+        Assert.Equal(4, read); // Stand beim Öffnen, ohne den neuen Eintrag
+        Assert.Equal(5, AuditLog.ReadSnapshot(October).Count());
+    }
+
+    /// <summary>Anker, zu denen gerade in dem Moment, in dem die Prüfung sie liest, ein Eintrag dazukommt.</summary>
+    private sealed class BusyAnchors(IAuditAnchorStore inner, Action write) : IAuditAnchorStore
+    {
+        public AuditAnchor? Get(string month) { write(); return inner.Get(month); }
+        public void Set(AuditAnchor anchor) => inner.Set(anchor);
+        public IReadOnlyList<AuditAnchor> All() { write(); return inner.All(); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Eintrag_waehrend_der_Pruefung_ist_kein_abgeschnittenes_Ende(bool folder)
+    {
+        using var _ = new UiCulture("en");
+        var log = Log();
+        for (int i = 0; i < 3; i++) W(log);
+        var o = AuditVerifyOptions.ForPath(_dir.Path, new BusyAnchors(_anchors, () => W(log)), Machine);
+        var r = folder ? AuditVerifier.VerifyFolder(_dir.Path, o) : AuditVerifier.VerifyFile(October, o);
+        Assert.True(r.Ok, r.Message);
+    }
+
+    [Fact]
     public void Datei_aus_einem_anderen_Monat_wird_erkannt()
     {
         _now = new DateTimeOffset(2026, 9, 10, 8, 0, 0, TimeSpan.Zero);

@@ -46,11 +46,24 @@ public sealed class AuditVerifyOptions
         var path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(logFile)) ?? ".", prefix + KeysFileSuffix);
         try
         {
-            if (File.Exists(path) && AuditKeyFile.Parse(File.ReadAllText(path)) is { } parsed) return parsed.Keys;
+            if (!File.Exists(path)) return [];
+            // Der Dienst muss die Datei jederzeit neu schreiben können
+            using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            if (AuditKeyFile.Parse(reader.ReadToEnd()) is { } parsed) return parsed.Keys;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return [];
     }
+
+    /// <summary>
+    /// Dieselben Angaben mit dem jetzigen Stand der Anker. Vor dem Lesen der Dateien festhalten: Ein Eintrag, den der Dienst
+    /// während der Prüfung schreibt, stünde sonst im Anker, aber nicht in den gelesenen Zeilen (VIT-0304 ohne Grund).
+    /// </summary>
+    internal AuditVerifyOptions WithFrozenAnchors() => Anchors is null ? this : new()
+    {
+        TrustedKeys = TrustedKeys, Anchors = new MemoryAnchorStore(Anchors), AnchorMachine = AnchorMachine, KeysNextToFile = KeysNextToFile,
+        PreferredKeys = PreferredKeys, PreferredKeysMachine = PreferredKeysMachine,
+    };
 
     /// <summary>Endung der Schlüsseldatei (audit-keys.json, RECHNER-audit-keys.json).</summary>
     public const string KeysFileSuffix = "audit-keys.json";
@@ -83,11 +96,12 @@ public sealed record AuditVerifyResult(bool Ok, string Message, string? Code = n
 /// </summary>
 public static class AuditVerifier
 {
-    public static AuditVerifyResult VerifyFile(string file, AuditVerifyOptions o) => VerifyFile(file, o, checkMissingMonths: true);
+    public static AuditVerifyResult VerifyFile(string file, AuditVerifyOptions o) => VerifyFile(file, o.WithFrozenAnchors(), checkMissingMonths: true);
 
     /// <summary>Alle Monatsdateien eines Ordners (aufsteigend) und fehlende Monate laut Anker.</summary>
     public static AuditVerifyResult VerifyFolder(string dir, AuditVerifyOptions o)
     {
+        o = o.WithFrozenAnchors();
         List<string> files;
         try { files = Directory.EnumerateFiles(dir, "*audit-*.jsonl").Where(f => AuditFormat.FileMonth(f) is not null).Order(StringComparer.Ordinal).ToList(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -128,7 +142,7 @@ public static class AuditVerifier
         var seen = new Dictionary<long, string>();
         try
         {
-            foreach (var raw in File.ReadLines(file))
+            foreach (var raw in AuditLog.ReadSnapshot(file))
             {
                 if (string.IsNullOrWhiteSpace(raw)) continue;
                 n++;

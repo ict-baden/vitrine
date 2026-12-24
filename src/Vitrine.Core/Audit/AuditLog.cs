@@ -409,6 +409,58 @@ public sealed class AuditLog
     }
 
     /// <summary>
+    /// Zeilen der Datei, wie sie beim Öffnen war – zum Prüfen, ohne das Schreiben zu behindern: File.ReadLines gibt die Datei
+    /// nicht zum Schreiben frei, während einer langen Prüfung scheiterten deshalb Einträge und Signaturen. Was danach
+    /// dazukommt, gehört nicht mehr zum Ergebnis.
+    /// </summary>
+    internal static IEnumerable<string> ReadSnapshot(string file)
+    {
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.SequentialScan);
+        long end = fs.Length;
+        // Keine halbe Zeile werten, die gerade geschrieben wird (Freigabe): kurz auf ihr Ende warten. Bleibt es aus, ist die
+        // letzte Zeile abgerissen und wird wie jede andere geprüft.
+        for (int i = 0; i < 10 && end > 0 && !EndsLine(fs, end); i++)
+        {
+            Thread.Sleep(50);
+            end = fs.Length;
+        }
+        fs.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(new Head(fs, end), Encoding.UTF8);
+        while (reader.ReadLine() is { } line) yield return line;
+    }
+
+    private static bool EndsLine(FileStream fs, long end)
+    {
+        fs.Seek(end - 1, SeekOrigin.Begin);
+        return fs.ReadByte() == '\n';
+    }
+
+    /// <summary>Die ersten <paramref name="length"/> Bytes eines Datenstroms.</summary>
+    private sealed class Head(Stream inner, long length) : Stream
+    {
+        private long _left = length;
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int n = inner.Read(buffer[..(int)Math.Min(buffer.Length, _left)]);
+            _left -= n;
+            return n;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
     /// Fehlt der Datei das Zeilenende (Stromausfall mitten im Schreiben, von Hand gespeichert), beginnt der neue Eintrag auf
     /// einer eigenen Zeile – sonst verschwände er in der abgerissenen. Die bleibt stehen und fällt beim Prüfen auf. Im selben
     /// Schreibvorgang voranstellen, während die Datei zum Anhängen offen ist.
@@ -419,8 +471,7 @@ public sealed class AuditLog
         {
             using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
             if (fs.Length == 0) return line;
-            fs.Seek(-1, SeekOrigin.End);
-            return fs.ReadByte() == '\n' ? line : "\n" + line;
+            return EndsLine(fs, fs.Length) ? line : "\n" + line;
         }
         // Auf einer Freigabe, die nur Anhängen erlaubt, nicht lesbar: schreiben wie bisher
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return line; }

@@ -138,6 +138,9 @@ public sealed class MemoryAnchorStore : IAuditAnchorStore
         foreach (var a in anchors ?? []) _anchors[a.Month] = a;
     }
 
+    /// <summary>Stand einer anderen Ablage zu diesem Zeitpunkt.</summary>
+    public MemoryAnchorStore(IAuditAnchorStore source) : this(source.All()) { }
+
     public AuditAnchor? Get(string month) { lock (_anchors) return _anchors.GetValueOrDefault(month); }
 
     public void Set(AuditAnchor anchor) { lock (_anchors) _anchors[anchor.Month] = anchor; }
