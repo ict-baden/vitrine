@@ -79,6 +79,47 @@ public sealed class LockScreenMethodsTests
         Assert.Empty(LockScreenMethods.Warnings(s, false));
     }
 
+    public static TheoryData<UnlockAllowed> Niemand => new(UnlockAllowed.None, UnlockAllowed.Groups, UnlockAllowed.Users, UnlockAllowed.Groups | UnlockAllowed.Users);
+
+    [Theory]
+    [MemberData(nameof(Niemand))]
+    public void Regeln_die_niemand_erfuellt_werden_gemeldet(UnlockAllowed allowed)
+    {
+        foreach (var broker in new[] { true, false })
+        {
+            var s = new UnlockSettings { Allowed = allowed, AllowedGroups = ["", " "], AllowedUsers = [" "] };
+            var w = Assert.Single(LockScreenMethods.Warnings(s, broker));
+            Assert.Equal(ErrorCodes.NobodyMayUnlock, w.Code);
+            Assert.Equal($"VIT-0018 Unlock.Allowed: {allowed}", w.AuditDetail);
+            using (new UiCulture("de")) Assert.EndsWith("(VIT-0018)", w.Message);
+
+            // So sehen es die Entsperr-Regeln: auch der Administrator und der Benutzer der Sitzung werden abgewiesen
+            var admin = new AuthOutcome { Success = true, UserName = "CONTOSO\\admin", IsAdministrator = true, IsSessionUser = true, Groups = ["S-1-5-32-544"] };
+            Assert.Equal(ErrorCodes.NotAllowedToUnlock, UnlockPolicy.Evaluate(admin, s).Code);
+        }
+    }
+
+    [Fact]
+    public void Kann_jemand_entsperren_gibt_es_keine_Meldung()
+    {
+        static List<string> Codes(UnlockSettings s) => LockScreenMethods.Warnings(s, true).Select(w => w.Code).ToList();
+
+        Assert.Empty(Codes(new() { Allowed = UnlockAllowed.Groups | UnlockAllowed.Users, AllowedUsers = ["CONTOSO\\jdoe"] }));
+        Assert.Empty(Codes(new() { Allowed = UnlockAllowed.Groups, AllowedGroups = ["CONTOSO\\Lab"] }));
+        foreach (var one in new[] { UnlockAllowed.SessionUser, UnlockAllowed.Administrators, UnlockAllowed.AnyAuthenticated })
+            Assert.Empty(Codes(new() { Allowed = one | UnlockAllowed.Groups }));
+        // Einträge zählen nur mit der passenden Auswahl
+        Assert.Equal([ErrorCodes.NobodyMayUnlock], Codes(new() { Allowed = UnlockAllowed.Users, AllowedGroups = ["CONTOSO\\Lab"] }));
+
+        // Notfall-Gruppe: deren Mitglieder kommen mit Begründung hinein
+        Assert.Empty(Codes(new() { Allowed = UnlockAllowed.None, BypassGroups = ["CONTOSO\\Emergency"] }));
+        // Gemeinsames Kennwort nur, wenn eins gesetzt ist; ein Plugin kann ein gemeinsames Geheimnis liefern
+        Assert.Empty(Codes(new() { Allowed = UnlockAllowed.None, Methods = ["windows", "PIN"], PinHash = "v1" }));
+        Assert.Equal([ErrorCodes.NobodyMayUnlock], Codes(new() { Allowed = UnlockAllowed.None, Methods = ["windows", "pin"] }));
+        Assert.Equal([ErrorCodes.NobodyMayUnlock], Codes(new() { Allowed = UnlockAllowed.None, PinHash = "v1" }));
+        Assert.Empty(Codes(new() { Allowed = UnlockAllowed.None, Methods = ["badge"] }));
+    }
+
     [Fact]
     public void Gemeinsames_Kennwort_oder_Plugin_am_Sperrbildschirm_ohne_Regelwarnung()
     {

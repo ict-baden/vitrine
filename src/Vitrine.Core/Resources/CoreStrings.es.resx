@@ -161,6 +161,9 @@
   <data name="Error_VIT0017" xml:space="preserve">
     <value>{0}: las entradas {1} nunca coinciden con un inicio de sesión de Windows (Windows devuelve DOMINIO\nombre y SID de grupo, no sufijos UPN ni identificadores de grupo de Microsoft Entra). La pantalla de bloqueo solo ofrece inicios de sesión de Windows, por lo que es posible que nadie pueda desbloquear.</value>
   </data>
+  <data name="Error_VIT0018" xml:space="preserve">
+    <value>Con estas reglas de desbloqueo nadie puede desbloquear: no hay nadie seleccionado, o solo grupos o cuentas cuya lista está vacía. Tampoco hay un grupo de emergencia ni una contraseña de desbloqueo.</value>
+  </data>
   <data name="Error_VIT0117" xml:space="preserve">
     <value>Microsoft Entra ID no está restringido a su organización. El administrador debe indicar el ID de inquilino (GUID) en Entra.TenantId o Entra.AllowedTenants; de lo contrario, podrían iniciar sesión cuentas de cualquier organización.</value>
   </data>

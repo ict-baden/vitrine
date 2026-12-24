@@ -204,6 +204,11 @@ public partial class SettingsWindow : Window, IThemedWindow
     {
         if (_access != SettingsAccess.Full) return;
         if (!ApplyUiOnlyFields()) return;
+        // Regeln, nach denen niemand mehr entsperren kann (VIT-0018): nicht ohne Rückfrage
+        var effective = _store.WithPolicies(_edit);
+        if (LockScreenMethods.Warnings(effective.Unlock, EntraIdProvider.OnLockScreen(effective.Entra)).Find(w => w.Code == ErrorCodes.NobodyMayUnlock) is { } nobody &&
+            MessageBox.Show(this, $"{nobody.Message}\n\n{Loc.T("Settings_SaveAnyway")}", AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return;
         // Unterschied zum gespeicherten Stand (Geheimnisse maskiert) und ggf. Begründung – beides kommt ins Protokoll
         var changes = ConfigDiff.Compute(System.Text.Json.Nodes.JsonNode.Parse(_savedJson)!.AsObject(),
             JsonSerializer.SerializeToNode(_edit, ConfigStore.Json)!.AsObject());
@@ -380,7 +385,8 @@ public partial class SettingsWindow : Window, IThemedWindow
         if (_store.UsesLegacyMachineFile)
             AddNotice("\uE8B7", Loc.T("Notice_LegacyConfigTitle"), Loc.F("Notice_LegacyConfigText", AppPaths.LegacyMachineConfigFile, _store.MachineFile), null);
         foreach (var err in _store.LoadErrors) AddNotice("\uE7BA", Loc.T("Notice_ConfigErrorTitle"), err, null);
-        // Nur Microsoft, aber am Sperrbildschirm nicht möglich; Regeln ohne passende Windows-Anmeldung (VIT-0016, VIT-0017)
+        // Nur Microsoft, aber am Sperrbildschirm nicht möglich; Regeln ohne passende Windows-Anmeldung oder ohne jemanden, der
+        // entsperren darf (VIT-0016, VIT-0017, VIT-0018)
         foreach (var w in Core.Auth.LockScreenMethods.Warnings(cfg.Unlock, EntraIdProvider.OnLockScreen(cfg.Entra)))
             AddNotice("\uE7BA", Loc.T("Notice_ConfigErrorTitle"), w.Message, () => NavUnlock.IsChecked = true);
         // Microsoft: WebView2-Laufzeit fehlt (VIT-0190), Broker eingeschaltet (VIT-0191)

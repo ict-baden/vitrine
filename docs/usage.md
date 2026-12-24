@@ -180,8 +180,10 @@ own (like the Windows sign-in screen does) and switches to it when locking:
 
 The lock shortcut opens the dialog in every mode; modifier keys alone open nothing.
 
-> [!CAUTION]
-> `HotkeyOnly` together with an empty `Lock.Hotkey` makes unlocking impossible.
+> [!NOTE]
+> `HotkeyOnly` needs a shortcut that can be pressed. If `Lock.Hotkey` is empty, unreadable or
+> <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>, any key or click opens the dialog, and the notice bar says so (since
+> 1.0.1; before, unlocking was impossible).
 
 **The dialog** (*Vitrine – Unlock*) appears on the monitor with the mouse pointer: initials, name, *Locked since HH:mm · computer*, and optionally a company logo (`Appearance.LogoPath`, PNG or JPG). With more than one method there is a switch **Microsoft · Password · Hello · PIN** (or the name of a plugin). For Microsoft and Hello the button reads *Continue with Microsoft* or *Continue with Hello*, otherwise *Unlock*. Footer: *Sign-ins are recorded in the audit log.*
 

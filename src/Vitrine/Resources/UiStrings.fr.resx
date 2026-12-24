@@ -1284,6 +1284,9 @@ Nouvelle empreinte (SHA-256) : {0}</value>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Lecture seule : accès auditeur</value>
   </data>
+  <data name="Settings_SaveAnyway" xml:space="preserve">
+    <value>Enregistrer quand même ?</value>
+  </data>
   <data name="Lock_Mode" xml:space="preserve">
     <value>Mode de verrouillage</value>
   </data>

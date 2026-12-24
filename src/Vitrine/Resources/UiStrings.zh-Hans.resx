@@ -1284,6 +1284,9 @@
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>只读：审核员访问</value>
   </data>
+  <data name="Settings_SaveAnyway" xml:space="preserve">
+    <value>仍要保存吗？</value>
+  </data>
   <data name="Lock_Mode" xml:space="preserve">
     <value>锁定方式</value>
   </data>

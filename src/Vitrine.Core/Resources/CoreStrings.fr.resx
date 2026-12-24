@@ -161,6 +161,9 @@
   <data name="Error_VIT0017" xml:space="preserve">
     <value>{0} : les entrées {1} ne correspondent jamais à une connexion Windows (Windows fournit DOMAINE\nom et des SID de groupe, pas des suffixes UPN ni des ID de groupe Microsoft Entra). L'écran de verrouillage ne propose que des connexions Windows : il se peut que personne ne puisse déverrouiller.</value>
   </data>
+  <data name="Error_VIT0018" xml:space="preserve">
+    <value>Avec ces règles, personne ne peut déverrouiller : personne n'est sélectionné, ou seulement des groupes ou des comptes dont la liste est vide. Il n'y a pas non plus de groupe d'urgence ni de mot de passe de déverrouillage.</value>
+  </data>
   <data name="Error_VIT0117" xml:space="preserve">
     <value>Microsoft Entra ID n'est pas limité à votre organisation. L'administrateur doit saisir l'ID de locataire (GUID) dans Entra.TenantId ou Entra.AllowedTenants – sinon des comptes de n'importe quelle organisation pourraient se connecter.</value>
   </data>

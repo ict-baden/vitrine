@@ -1283,6 +1283,9 @@ New fingerprint (SHA-256): {0}</value>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Read-only: auditor access</value>
   </data>
+  <data name="Settings_SaveAnyway" xml:space="preserve">
+    <value>Save anyway?</value>
+  </data>
   <data name="Lock_Mode" xml:space="preserve">
     <value>Lock mode</value>
   </data>

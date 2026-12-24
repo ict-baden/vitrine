@@ -599,6 +599,19 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.DoesNotContain("AllowAnyone", json);
     }
 
+    [Fact]
+    public void Vorschau_vor_dem_Speichern_enthaelt_die_Richtlinien_und_aendert_nichts()
+    {
+        var store = Load(new FakePolicy("HKLM", ("Unlock", "Allowed", 4)));
+        var edit = new VitrineConfig { Lock = { IdleMinutes = 7 } };
+        var effective = store.WithPolicies(edit);
+        Assert.Equal(UnlockAllowed.Groups, effective.Unlock.Allowed);
+        Assert.Equal(7, effective.Lock.IdleMinutes);
+        Assert.Equal(UnlockAllowed.SessionUser | UnlockAllowed.Administrators, edit.Unlock.Allowed);
+        Assert.Equal(0, store.Current.Lock.IdleMinutes);
+        Assert.Empty(store.LoadErrors);
+    }
+
     private class FakePolicy(string name, params (string section, string value, object data)[] values) : IPolicySource
     {
         public string Name => name;

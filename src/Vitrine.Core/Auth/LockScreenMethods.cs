@@ -5,7 +5,7 @@ using Vitrine.Core.Localization;
 namespace Vitrine.Core.Auth;
 
 /// <summary>Hinweis auf eine Einstellung, mit der das Entsperren nicht wie eingestellt funktioniert.</summary>
-/// <param name="Code">Fehlercode (VIT-0016, VIT-0017).</param>
+/// <param name="Code">Fehlercode (VIT-0016, VIT-0017, VIT-0018).</param>
 /// <param name="Setting">Betroffene Einstellung, z. B. „Unlock.AllowedDomains“ (sprachunabhängig, fürs Protokoll).</param>
 /// <param name="Entries">Betroffene Einträge, durch Komma getrennt (leer, wenn keine).</param>
 public sealed record UnlockSetupWarning(string Code, string Setting, string Entries)
@@ -38,7 +38,8 @@ public static class LockScreenMethods
     /// <summary>
     /// Einstellungen, mit denen am Sperrbildschirm nicht wie eingestellt entsperrt wird: nur Microsoft eingestellt (Rückfall
     /// auf das Windows-Kennwort, VIT-0016), oder Domänen- bzw. Gruppenregeln, die keine Windows-Anmeldung erfüllen kann
-    /// (VIT-0017; dann kann womöglich niemand entsperren, auch kein Administrator).
+    /// (VIT-0017; dann kann womöglich niemand entsperren, auch kein Administrator). Dazu Regeln, nach denen überhaupt niemand
+    /// entsperren darf (VIT-0018).
     /// </summary>
     public static List<UnlockSetupWarning> Warnings(UnlockSettings unlock, bool entraOnLockScreen)
     {
@@ -50,6 +51,7 @@ public static class LockScreenMethods
                 warnings.Add(new(ErrorCodes.UnlockFallsBackToWindows, "Unlock.Methods", ""));
             methods = ["windows"]; // Rückfall wie AuthRegistry.GetActiveAsync
         }
+        if (NobodyMayUnlock(unlock, methods)) warnings.Add(new(ErrorCodes.NobodyMayUnlock, "Unlock.Allowed", unlock.Allowed.ToString()));
         // Nur Windows-Konten am Sperrbildschirm (kein gemeinsames Kennwort, kein Plugin): passen die Regeln dazu?
         if (!methods.All(m => WindowsIdentity.Contains(m.Trim()))) return warnings;
 
@@ -68,6 +70,23 @@ public static class LockScreenMethods
             warnings.Add(new(ErrorCodes.UnlockRulesNeverMatch, "Unlock.AllowedGroups", string.Join(", ", groups)));
         return warnings;
     }
+
+    /// <summary>
+    /// Erfüllt niemand die Entsperr-Regeln? Niemand ausgewählt, oder nur Gruppen bzw. Konten, deren Liste leer ist. Nicht,
+    /// wenn die Notfall-Anmeldung eingerichtet ist oder ein Verfahren ohne diese Regeln entsperrt: das gemeinsame Kennwort,
+    /// oder ein Plugin (kann ein gemeinsames Geheimnis liefern, docs/plugins.md).
+    /// </summary>
+    private static bool NobodyMayUnlock(UnlockSettings unlock, IReadOnlyCollection<string> methods)
+    {
+        const UnlockAllowed anyone = UnlockAllowed.AnyAuthenticated | UnlockAllowed.SessionUser | UnlockAllowed.Administrators;
+        if ((unlock.Allowed & anyone) != 0) return false;
+        if (unlock.Allowed.HasFlag(UnlockAllowed.Groups) && NonBlank(unlock.AllowedGroups).Count > 0) return false;
+        if (unlock.Allowed.HasFlag(UnlockAllowed.Users) && NonBlank(unlock.AllowedUsers).Count > 0) return false;
+        if (EmergencyAccess.Enabled(unlock)) return false;
+        return methods.All(m => Is(m, "pin") ? string.IsNullOrEmpty(unlock.PinHash) : Is(m, "entra") || WindowsIdentity.Contains(m.Trim()));
+    }
+
+    private static bool Is(string method, string id) => string.Equals(method.Trim(), id, StringComparison.OrdinalIgnoreCase);
 
     private static List<string> NonBlank(IEnumerable<string> values) =>
         values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()).ToList();

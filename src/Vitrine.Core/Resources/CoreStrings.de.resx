@@ -160,6 +160,9 @@
   <data name="Error_VIT0017" xml:space="preserve">
     <value>{0}: Die Einträge {1} passen nie zu einer Windows-Anmeldung (Windows liefert DOMÄNE\Name und Gruppen-SIDs, keine UPN-Suffixe oder Gruppen-IDs von Microsoft Entra). Am Sperrbildschirm gibt es nur Windows-Anmeldungen – womöglich kann niemand entsperren.</value>
   </data>
+  <data name="Error_VIT0018" xml:space="preserve">
+    <value>Mit diesen Entsperr-Regeln kann niemand entsperren: Es ist niemand ausgewählt, oder nur Gruppen bzw. Konten, deren Liste leer ist. Auch eine Notfall-Gruppe oder ein Entsperr-Kennwort gibt es nicht.</value>
+  </data>
   <data name="Error_VIT0117" xml:space="preserve">
     <value>Microsoft Entra ID ist nicht auf Ihre Organisation beschränkt. Der Administrator muss die Mandanten-ID (GUID) unter Entra.TenantId oder Entra.AllowedTenants eintragen – sonst könnten sich Konten jeder Organisation anmelden.</value>
   </data>

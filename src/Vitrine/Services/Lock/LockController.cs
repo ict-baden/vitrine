@@ -385,10 +385,12 @@ public sealed class LockController : IDisposable
         return ScreenMasks.RevealedAreas(windows, monitor);
     }
 
+    /// <summary>Was den Dialog wirklich öffnet: „nur Tastenkürzel“ nicht ohne brauchbares Kürzel (<see cref="UnlockTriggers"/>).</summary>
+    private UnlockTrigger DialogTrigger => UnlockTriggers.Effective(Cfg.Unlock.Trigger, Hotkey.Parse(Cfg.Lock.Hotkey).Usable);
+
     private (string title, string hint) OverlayTexts()
     {
-        var u = Cfg.Unlock;
-        string how = u.Trigger switch
+        string how = DialogTrigger switch
         {
             UnlockTrigger.KeyOnly => Loc.T("Overlay_HowKey"),
             UnlockTrigger.HotkeyOnly => Loc.F("Overlay_HowHotkey", Hotkey.Display(Cfg.Lock.Hotkey)),
@@ -607,8 +609,8 @@ public sealed class LockController : IDisposable
         bool open = kind switch
         {
             ActivityKind.Hotkey => true,
-            ActivityKind.Key => Cfg.Unlock.Trigger is UnlockTrigger.AnyInput or UnlockTrigger.KeyOnly,
-            ActivityKind.Mouse => Cfg.Unlock.Trigger == UnlockTrigger.AnyInput,
+            ActivityKind.Key => DialogTrigger is UnlockTrigger.AnyInput or UnlockTrigger.KeyOnly,
+            ActivityKind.Mouse => DialogTrigger == UnlockTrigger.AnyInput,
             _ => false,
         };
 

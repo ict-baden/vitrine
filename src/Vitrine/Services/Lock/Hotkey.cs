@@ -9,6 +9,13 @@ public readonly record struct Hotkey(uint Modifiers, uint VirtualKey)
 {
     public bool IsEmpty => VirtualKey == 0;
 
+    /// <summary>
+    /// Kommt das Kürzel während der Sperre an? Nicht ohne Taste, nicht mit Strg, Alt … als Taste (zählen dann zu den
+    /// Modifikatoren) und nicht Strg+Alt+Entf – das behält Windows für sich.
+    /// </summary>
+    public bool Usable => !IsEmpty && VirtualKey is not (0x10 or 0x11 or 0x12 or 0x5B or 0x5C or (>= 0xA0 and <= 0xA5))
+        && !(VirtualKey == 0x2E && (Modifiers & (Native.MOD_CONTROL | Native.MOD_ALT)) == (Native.MOD_CONTROL | Native.MOD_ALT));
+
     public static Hotkey Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return default;

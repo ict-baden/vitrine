@@ -223,7 +223,7 @@ Without the service (single exe, `SERVICE=0`, or the service stopped) Vitrine la
 | **Schedule** | triggers only within the first minute; missed times are not caught up. |
 | **Win+L** | Does nothing while Vitrine is locked (with `Security.RestrictCtrlAltDel`); with `Lock.ReplaceWinL` it locks with Vitrine. Fallbacks that lock Windows remove Vitrine's value first and disconnect the session if Windows still does not lock. Other ways Windows locks (inactivity, dynamic lock, lid) still show the Windows lock screen. [Details](#winl-and-other-ways-windows-locks) |
 | **Separate lock desktop** | `Lock.Mode = Desktop`: programs run hidden (preview only, not live); Hello, Windows sign-in dialog and Microsoft sign-in switch back to the Windows desktop for the sign-in; same-user processes can still open the desktop. [Details](#separate-lock-desktop) |
-| **Shortcut only** | `Unlock.Trigger = HotkeyOnly` with an empty `Lock.Hotkey` makes unlocking impossible. |
+| **Shortcut only** | `Unlock.Trigger = HotkeyOnly` needs a shortcut that can be pressed. With an empty or unreadable `Lock.Hotkey`, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>, any key or click opens the dialog (since 1.0.1; before, unlocking was impossible). |
 | **Code signing** | Program and MSI are not signed yet; SmartScreen may warn ([Installation](installation.md)). |
 
 ## Licences and legal questions

@@ -27,6 +27,17 @@ public sealed class HotkeyTests
         Assert.True(Hotkey.Parse("Ctrl+Alt+Gibtsnicht").IsEmpty);
     }
 
+    [Theory]
+    [InlineData("Ctrl+Alt+L", true)]
+    [InlineData("F12", true)]
+    [InlineData("Ctrl+Shift+Delete", true)]
+    [InlineData("", false)]
+    [InlineData("Ctrl-Alt-L", false)]
+    [InlineData("Ctrl+Alt", false)]
+    [InlineData("Ctrl+LeftAlt", false)] // Alt zählt beim Drücken zu den Modifikatoren
+    [InlineData("Ctrl+Alt+Delete", false)] // gibt Windows nie weiter
+    public void Kuerzel_das_waehrend_der_Sperre_ankommen_kann(string text, bool usable) => Assert.Equal(usable, Hotkey.Parse(text).Usable);
+
     [Fact]
     public void Speichert_englisch_zeigt_in_der_Sprache()
     {

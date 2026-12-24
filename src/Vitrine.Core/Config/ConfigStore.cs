@@ -190,6 +190,18 @@ public sealed class ConfigStore
 
     public bool IsManaged(string path) => _managed.Contains(path);
 
+    /// <summary>
+    /// So gälte <paramref name="config"/> nach dem Speichern: mit den Werten der Richtlinien darüber. Für Rückfragen vor dem
+    /// Speichern; ändert nichts und meldet nichts.
+    /// </summary>
+    public VitrineConfig WithPolicies(VitrineConfig config)
+    {
+        var root = JsonSerializer.SerializeToNode(config, Json)!.AsObject();
+        foreach (var source in _policies) ApplyPolicy(root, source, mark: false);
+        try { return root.Deserialize<VitrineConfig>(Json) ?? config; }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException) { return config; }
+    }
+
     /// <summary>Prüft eine Konfigurationsdatei, bevor sie übernommen wird (--apply-config). Wirft bei Fehlern.</summary>
     public static VitrineConfig Validate(string json)
     {

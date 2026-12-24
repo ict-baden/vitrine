@@ -161,6 +161,9 @@
   <data name="Error_VIT0017" xml:space="preserve">
     <value>{0}：条目 {1} 永远不会与 Windows 登录匹配（Windows 提供的是 域\名称 和组 SID，而不是 UPN 后缀或 Microsoft Entra 组 ID）。锁屏上只提供 Windows 登录，因此可能没有人能够解锁。</value>
   </data>
+  <data name="Error_VIT0018" xml:space="preserve">
+    <value>按照这些解锁规则，任何人都无法解锁：没有选择任何人，或者只选择了列表为空的组或帐户。也没有设置紧急组或解锁密码。</value>
+  </data>
   <data name="Error_VIT0117" xml:space="preserve">
     <value>Microsoft Entra ID 未限制为你的组织。管理员必须在 Entra.TenantId 或 Entra.AllowedTenants 中输入租户 ID (GUID)，否则任何组织的帐户都可以登录。</value>
   </data>

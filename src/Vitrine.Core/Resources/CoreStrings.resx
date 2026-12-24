@@ -161,6 +161,9 @@
   <data name="Error_VIT0017" xml:space="preserve">
     <value>{0}: the entries {1} never match a Windows sign-in (Windows reports DOMAIN\name and group SIDs, not UPN suffixes or Microsoft Entra group IDs). The lock screen only offers Windows sign-ins, so nobody may be able to unlock.</value>
   </data>
+  <data name="Error_VIT0018" xml:space="preserve">
+    <value>With these unlock rules nobody can unlock: nobody is selected, or only groups or accounts whose list is empty. There is no emergency group and no unlock password either.</value>
+  </data>
   <data name="Error_VIT0117" xml:space="preserve">
     <value>Microsoft Entra ID is not restricted to your organization. The administrator must enter the tenant ID (GUID) in Entra.TenantId or Entra.AllowedTenants – otherwise accounts of any organization could sign in.</value>
   </data>

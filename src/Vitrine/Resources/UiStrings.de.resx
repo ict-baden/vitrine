@@ -1283,6 +1283,9 @@ Neuer Fingerabdruck (SHA-256): {0}</value>
   <data name="Settings_AuditOnly" xml:space="preserve">
     <value>Nur lesen: Zugriff als Prüfer</value>
   </data>
+  <data name="Settings_SaveAnyway" xml:space="preserve">
+    <value>Trotzdem speichern?</value>
+  </data>
   <data name="Lock_Mode" xml:space="preserve">
     <value>Art der Sperre</value>
   </data>
