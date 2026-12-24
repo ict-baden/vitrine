@@ -363,7 +363,7 @@ Test every policy with **Test sign-in** before rollout, and keep a method that w
 - **Input:** while the sign-in window is open, Vitrine passes input only to it, to the pop-ups of its own WebView2
   processes and to the processes in `Security.AuthUiProcesses` from protected folders – never to file, print or other
   standard dialogs ([Sign-in](sign-in.md#input-while-the-microsoft-or-hello-window-is-open)).
-- **Not tested on real tenants yet:** version 1.0.1 has not been tested end to end with real tenants, MFA and
+- **Not tested on real tenants yet:** version 1.0.2 has not been tested end to end with real tenants, MFA and
   Conditional Access ([Limitations](limitations.md)).
 
 <a id="without-the-windows-account-broker"></a>

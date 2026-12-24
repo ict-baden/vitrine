@@ -7,7 +7,7 @@ Which file to download, how to check it, how to roll it out, and what changes wh
 **Contents:** [Requirements](#requirements) · [Downloads](#downloads) · [Verifying the download](#verifying-the-download) · [MSI installer](#msi-installer) · [Script installation](#script-installation-installps1) · [Folder permissions](#folder-permissions) · [Deploying with Intune or Group Policy](#deploying-with-intune-or-group-policy) · [ADMX templates](#admx-templates-for-group-policy-and-intune) · [Single exe](#single-exe-without-installation) · [Autostart](#autostart) · [Upgrading from earlier builds](#upgrading-from-earlier-builds-100-and-older) · [Pitfalls](#pitfalls-for-administrators) · [Test checklist](#tested-so-far--still-to-test-on-real-devices)
 
 > [!IMPORTANT]
-> **Not code-signed yet, not yet tested on real devices.** Vitrine 1.0.1 is built and unit-tested in GitHub Actions (the Windows build nightly when `main` changed), but it has not been tested end to end on real devices yet – see the [checklist](#tested-so-far--still-to-test-on-real-devices). Program and MSI are signed as soon as code signing is set up for ICT Baden; until then Windows SmartScreen warns when you start them. Check the files before you run them – see [Verifying the download](#verifying-the-download).
+> **Not code-signed yet, not yet tested on real devices.** Vitrine 1.0.2 is built and unit-tested in GitHub Actions (the Windows build nightly when `main` changed), but it has not been tested end to end on real devices yet – see the [checklist](#tested-so-far--still-to-test-on-real-devices). Program and MSI are signed as soon as code signing is set up for ICT Baden; until then Windows SmartScreen warns when you start them. Check the files before you run them – see [Verifying the download](#verifying-the-download).
 
 ## Requirements
 
@@ -48,7 +48,7 @@ The files are not code-signed yet, so Windows cannot tell you where they come fr
 **Provenance** – for the files of the release *latest* and of tagged versions from 1.0.1 on, with the [GitHub CLI](https://cli.github.com/) (sign in once with `gh auth login`):
 
 ```powershell
-gh attestation verify .\Vitrine-1.0.1-x64.msi -R ict-baden/vitrine
+gh attestation verify .\Vitrine-1.0.2-x64.msi -R ict-baden/vitrine
 ```
 
 It works for every file of a release and ends with exit code 0 if GitHub has a signed statement for exactly this file. **Version 0.5.1 has none**; the command ends with *HTTP 404* there.
@@ -88,6 +88,8 @@ msiexec /i Vitrine-x64.msi /qn SERVICE=0      # without supervision: autostart t
 msiexec /i Vitrine-x64.msi /qn SERVICE=0 AUTOSTART=0   # neither service supervision nor autostart
 msiexec /x Vitrine-x64.msi /qn                # remove (configuration and audit logs remain)
 ```
+
+**No unasked restart** (since 1.0.2): if something keeps a file of Vitrine open, the MSI ends with exit code 3010 (successful, restart required) and leaves the restart to you. Up to 1.0.1 Windows Installer then restarted the computer at once – add `/norestart` when you install or remove those versions silently. Windows Installer may still close programs that keep the files open.
 
 **What the MSI sets up:**
 
@@ -374,7 +376,7 @@ A release is only published if the MSI and the script test have passed. They cov
 
 ### Open
 
-A complete functional test on real devices is still **open** for every item below; nothing of it has been checked with version 1.0.1. Please go through the list once before a rollout and report results as an [issue](https://github.com/ict-baden/vitrine/issues).
+A complete functional test on real devices is still **open** for every item below; nothing of it has been checked with version 1.0.2. Please go through the list once before a rollout and report results as an [issue](https://github.com/ict-baden/vitrine/issues).
 
 **Installation**
 

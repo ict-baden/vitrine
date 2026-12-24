@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Nummern wie #16 in den Einträgen bis 0.3.0 stammen aus dem Repo vor der Veröffentlichung und haben mit den Issues und Pull Requests hier nichts zu tun.
 
+## [1.0.2] – 2026-12-24
+
+Ein stilles Update startet den Rechner nicht mehr von selbst neu. Sonst entspricht diese Version 1.0.1.
+
+### Behoben
+- **MSI: Eine stille Installation startet den Rechner nie von selbst neu.** Hielt bei `msiexec … /qn` etwas eine Datei von Vitrine offen, startete Windows Installer den Rechner sofort und ungefragt neu – auch während einer laufenden Messung. Das Paket unterdrückt das jetzt und meldet den Exitcode 3010 (erfolgreich, Neustart nötig). Bis 1.0.1 braucht es dafür `/norestart`, auch beim Deinstallieren ([Installation](docs/installation.md#msi-installer)).
+
 ## [1.0.1] – 2026-12-24
 
 Geänderte Richtlinien gelten ohne Neustart, auch während der Sperre. Prüfer bekommen einen Protokollbericht für einen beliebigen Zeitraum. Der Dienst schränkt den Strg+Alt+Entf-Bildschirm jetzt auch bei normalen Benutzern ein, und `deploy\install.ps1` installiert wieder. Dazu .NET 10.0.16, das eine Sicherheitslücke behebt.

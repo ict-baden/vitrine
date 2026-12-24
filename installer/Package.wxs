@@ -38,6 +38,9 @@
          nicht und entfernte danach die alte, Vitrine.exe fehlte (Update von 1.0.0.x-Builds, von einem neueren CI-Build
          oder beim ersten Tag-Lauf v0.1.0). Alle Dateien liegen nur in INSTALLFOLDER, nichts wird mit anderen geteilt. -->
     <Property Id="REINSTALLMODE" Value="dmus" />
+    <!-- Nie ungefragt neu starten: Ist beim stillen Installieren (/qn) eine Datei gesperrt, startet Windows Installer den
+         Rechner sonst sofort neu. Stattdessen meldet er den Exitcode 3010 (erfolgreich, Neustart nötig). -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
     <Upgrade Id="7B3C2E51-9D4A-4F6B-8E2C-5A1D3F7C9B20">
       <?if $(PreOne) = yes ?>
       <UpgradeVersion Minimum="$(ProductVersion)" IncludeMinimum="no" Maximum="1.0.0" IncludeMaximum="no" OnlyDetect="yes" Property="NEWERVITRINE" />
