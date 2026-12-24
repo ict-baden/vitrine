@@ -192,6 +192,17 @@ public sealed partial class LocalizationTests
         if (code == "de") Assert.DoesNotContain("Gesperrt von", ui["Overlay_HintWithMessage"], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Ohne den optionalen Claim auth_time lehnt Vitrine jedes Entsperren mit Microsoft ab (VIT-0180) und der Dienst jede Signatur
+    /// (VIT-0320). Die Anleitung in den Einstellungen nannte ihn nicht (Prüfung vom 2026-12-23).
+    /// </summary>
+    [Fact]
+    public void Einrichtungshilfe_fuer_Entra_nennt_den_Claim_auth_time()
+    {
+        foreach (var code in UiLanguage.Supported)
+            Assert.Contains("auth_time", LoadUi(code)["Entra_Step2"], StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, string> LoadUi(string code) =>
         Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Resources", code == UiLanguage.Fallback ? "UiStrings.resx" : $"UiStrings.{code}.resx"));
 

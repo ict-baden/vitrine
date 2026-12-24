@@ -182,7 +182,7 @@
     <value>Maximum age of the sign-in (seconds)</value>
   </data>
   <data name="Entra_MaxAge_Desc" xml:space="preserve">
-    <value>Checks auth_time if Microsoft provides it. 0 = no check.</value>
+    <value>Age according to auth_time (step 2). 0 = no limit; unlocking needs a new sign-in in any case.</value>
   </data>
   <data name="Entra_Redirect" xml:space="preserve">
     <value>Redirect URI</value>
@@ -200,7 +200,7 @@
     <value>1. In the Entra admin center, create an app registration (“Vitrine”, this directory only).</value>
   </data>
   <data name="Entra_Step2" xml:space="preserve">
-    <value>2. Add the platform “Mobile and desktop applications”, enter the redirect URI below, enable “Allow public client flows”.</value>
+    <value>2. Add the platform “Mobile and desktop applications”, enter the redirect URI below, enable “Allow public client flows”. Under “Token configuration”, add the optional claim auth_time for the ID token – without it Vitrine refuses to unlock with Microsoft, and the service refuses signatures.</value>
   </data>
   <data name="Entra_Step3" xml:space="preserve">
     <value>3. Enter the application ID and directory ID here. Optionally create the app roles “Vitrine.Admin” / “Vitrine.Unlock”.</value>

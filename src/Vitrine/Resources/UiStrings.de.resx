@@ -182,7 +182,7 @@
     <value>Anmeldung höchstens so alt (Sekunden)</value>
   </data>
   <data name="Entra_MaxAge_Desc" xml:space="preserve">
-    <value>Prüft auth_time, wenn Microsoft es mitliefert. 0 = keine Prüfung.</value>
+    <value>Alter nach auth_time (Schritt 2). 0 = keine Grenze; Entsperren verlangt in jedem Fall eine neue Anmeldung.</value>
   </data>
   <data name="Entra_Redirect" xml:space="preserve">
     <value>Umleitungs-URI</value>
@@ -200,7 +200,7 @@
     <value>1. Im Entra Admin Center eine App-Registrierung anlegen („Vitrine“, nur dieses Verzeichnis).</value>
   </data>
   <data name="Entra_Step2" xml:space="preserve">
-    <value>2. Plattform „Mobile und Desktop“ hinzufügen, Umleitungs-URI unten eintragen, „Öffentliche Clientflows“ aktivieren.</value>
+    <value>2. Plattform „Mobile und Desktop“ hinzufügen, Umleitungs-URI unten eintragen, „Öffentliche Clientflows“ aktivieren. Unter „Tokenkonfiguration“ den optionalen Anspruch (Claim) auth_time für das ID-Token hinzufügen – ohne ihn lehnt Vitrine das Entsperren mit Microsoft ab und der Dienst Signaturen.</value>
   </data>
   <data name="Entra_Step3" xml:space="preserve">
     <value>3. Anwendungs-ID und Verzeichnis-ID hier eintragen. Optional App-Rollen „Vitrine.Admin“ / „Vitrine.Unlock“ anlegen.</value>

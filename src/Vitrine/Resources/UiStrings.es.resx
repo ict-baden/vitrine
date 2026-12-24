@@ -183,7 +183,7 @@
     <value>Antigüedad máxima del inicio de sesión (segundos)</value>
   </data>
   <data name="Entra_MaxAge_Desc" xml:space="preserve">
-    <value>Comprueba auth_time si Microsoft lo proporciona. 0 = sin comprobación.</value>
+    <value>Antigüedad según auth_time (paso 2). 0 = sin límite; el desbloqueo exige siempre un inicio de sesión nuevo.</value>
   </data>
   <data name="Entra_Redirect" xml:space="preserve">
     <value>URI de redirección</value>
@@ -201,7 +201,7 @@
     <value>1. En el Centro de administración de Microsoft Entra, cree un registro de aplicación («Vitrine», solo este directorio).</value>
   </data>
   <data name="Entra_Step2" xml:space="preserve">
-    <value>2. Agregue la plataforma «Aplicaciones móviles y de escritorio», escriba el URI de redirección que aparece abajo y active «Permitir flujos de clientes públicos».</value>
+    <value>2. Agregue la plataforma «Aplicaciones móviles y de escritorio», escriba el URI de redirección que aparece abajo y active «Permitir flujos de clientes públicos». En «Configuración de token», agregue la notificación opcional auth_time para el token de id.: sin ella, Vitrine rechaza el desbloqueo con Microsoft y el servicio rechaza las firmas.</value>
   </data>
   <data name="Entra_Step3" xml:space="preserve">
     <value>3. Escriba aquí el Id. de aplicación y el Id. de directorio. Opcionalmente, cree los roles de aplicación «Vitrine.Admin» / «Vitrine.Unlock».</value>

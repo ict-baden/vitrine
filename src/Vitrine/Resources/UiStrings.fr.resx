@@ -183,7 +183,7 @@
     <value>Ancienneté maximale de la connexion (secondes)</value>
   </data>
   <data name="Entra_MaxAge_Desc" xml:space="preserve">
-    <value>Vérifie auth_time si Microsoft le fournit. 0 = aucune vérification.</value>
+    <value>Ancienneté selon auth_time (étape 2). 0 = aucune limite ; le déverrouillage exige toujours une nouvelle connexion.</value>
   </data>
   <data name="Entra_Redirect" xml:space="preserve">
     <value>URI de redirection</value>
@@ -201,7 +201,7 @@
     <value>1. Dans le centre d'administration Entra, créez une inscription d'application (« Vitrine », cet annuaire uniquement).</value>
   </data>
   <data name="Entra_Step2" xml:space="preserve">
-    <value>2. Ajoutez la plateforme « Applications mobiles et de bureau », saisissez l'URI de redirection ci-dessous, activez « Autoriser les flux de clients publics ».</value>
+    <value>2. Ajoutez la plateforme « Applications mobiles et de bureau », saisissez l'URI de redirection ci-dessous, activez « Autoriser les flux de clients publics ». Sous « Configuration du jeton », ajoutez la revendication facultative auth_time pour le jeton d'ID – sans elle, Vitrine refuse le déverrouillage avec Microsoft et le service refuse les signatures.</value>
   </data>
   <data name="Entra_Step3" xml:space="preserve">
     <value>3. Saisissez ici l'ID d'application et l'ID d'annuaire. Vous pouvez aussi créer les rôles d'application « Vitrine.Admin » / « Vitrine.Unlock ».</value>

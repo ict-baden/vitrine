@@ -183,7 +183,7 @@
     <value>登录的最长有效时间（秒）</value>
   </data>
   <data name="Entra_MaxAge_Desc" xml:space="preserve">
-    <value>如果 Microsoft 提供 auth_time，则对其进行检查。0 = 不检查。</value>
+    <value>根据 auth_time（第 2 步）计算。0 = 不限制；解锁始终需要重新登录。</value>
   </data>
   <data name="Entra_Redirect" xml:space="preserve">
     <value>重定向 URI</value>
@@ -201,7 +201,7 @@
     <value>1. 在 Microsoft Entra 管理中心创建应用注册（“Vitrine”，仅此组织目录中的帐户）。</value>
   </data>
   <data name="Entra_Step2" xml:space="preserve">
-    <value>2. 添加“移动和桌面应用程序”平台，输入下方的重定向 URI，启用“允许公共客户端流”。</value>
+    <value>2. 添加“移动和桌面应用程序”平台，输入下方的重定向 URI，启用“允许公共客户端流”。在“令牌配置”中，为 ID 令牌添加可选声明 auth_time；缺少它时，Vitrine 会拒绝使用 Microsoft 解锁，服务会拒绝签名。</value>
   </data>
   <data name="Entra_Step3" xml:space="preserve">
     <value>3. 在此处输入应用程序 ID 和目录 ID。可选：创建应用角色“Vitrine.Admin”/“Vitrine.Unlock”。</value>
