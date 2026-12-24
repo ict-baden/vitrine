@@ -196,6 +196,21 @@ public sealed partial class LocalizationTests
     /// Ohne den optionalen Claim auth_time lehnt Vitrine jedes Entsperren mit Microsoft ab (VIT-0180) und der Dienst jede Signatur
     /// (VIT-0320). Die Anleitung in den Einstellungen nannte ihn nicht (Prüfung vom 2026-12-23).
     /// </summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("zh-Hans")]
+    public void Hinweise_nennen_Verfahren_und_Seite_wie_die_Oberflaeche(string code)
+    {
+        // Prüfung vom 2026-12-24: Unter Protokoll fehlte der Sicherheitsschlüssel (seit 0.5.0 prüft ihn der Dienst auch bei
+        // Signaturen), und auf Englisch hieß die Seite „Unlock“ im Hinweis „Unlocking“
+        var ui = LoadUi(code);
+        Assert.Contains(ui["Method_Fido"], ui["Audit_ModeServiceText"], StringComparison.OrdinalIgnoreCase);
+        Assert.Matches($@"(?<![a-z]){Regex.Escape(ui["Nav_Unlock"])}(?![a-z])", ui["Keys_MethodOff"]);
+    }
+
     [Fact]
     public void Einrichtungshilfe_fuer_Entra_nennt_den_Claim_auth_time()
     {

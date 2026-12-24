@@ -876,6 +876,9 @@ Renamed to .scr: screen saver</value>
   <data name="Shots_SignMeaning" xml:space="preserve">
     <value>Reviewed and approved</value>
   </data>
+  <data name="Shots_KeyLost" xml:space="preserve">
+    <value>Key lost</value>
+  </data>
   <data name="Shots_SignReason" xml:space="preserve">
     <value>Release batch 4711</value>
   </data>
@@ -1147,7 +1150,7 @@ Renamed to .scr: screen saver</value>
     <value>Written and signed by the service</value>
   </data>
   <data name="Audit_ModeServiceText" xml:space="preserve">
-    <value>The service ICT-Baden Vitrine writes the audit log and signs every entry; users can only read the log folder. It checks the sign-in of electronic signatures itself (Windows password, Microsoft Entra ID). Key fingerprint: {0}</value>
+    <value>The service ICT-Baden Vitrine writes the audit log and signs every entry; users can only read the log folder. It checks the sign-in of electronic signatures itself (Windows password, Microsoft Entra ID, security key). Key fingerprint: {0}</value>
   </data>
   <data name="Audit_ModeOfflineTitle" xml:space="preserve">
     <value>Service not reachable</value>
@@ -1490,7 +1493,7 @@ New fingerprint (SHA-256): {0}</value>
     <value>{0} active keys for RP ID "{1}".</value>
   </data>
   <data name="Keys_MethodOff" xml:space="preserve">
-    <value>The method is switched off – switch on Security key under Unlocking to use the keys.</value>
+    <value>The method is switched off – switch on Security key under Unlock to use the keys.</value>
   </data>
   <data name="Keys_RowActive" xml:space="preserve">
     <value>Registered {0} by {1} · last used {2} · model {3}</value>

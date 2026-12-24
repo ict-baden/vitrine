@@ -658,13 +658,29 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private void LockNow_Click(object sender, RoutedEventArgs e) => _lock.Lock(LockTriggers.Settings);
 
-    /// <summary>Nur für Screenshots: Protokollordner wie bei einer Standardinstallation leer zeigen (der Lauf schreibt in einen Temp-Ordner).</summary>
-    internal void ShowDefaultAuditFolder()
+    /// <summary>
+    /// Nur für Screenshots: Protokollordner und Ereignisprotokoll wie bei einer Standardinstallation zeigen (der Lauf schreibt in einen
+    /// Temp-Ordner und nichts ins Ereignisprotokoll).
+    /// </summary>
+    internal void ShowDefaultAuditSettings()
     {
         _edit.Audit.Directory = null;
+        _edit.Audit.EventLog = true;
         _savedJson = Serialize(_edit);
         DataContext = null;
         DataContext = _edit;
+    }
+
+    /// <summary>
+    /// Nur für Screenshots: Protokoll und Sicherheitsschlüssel wie mit dem Dienst, der Standardinstallation. Im Lauf gibt es keinen, die
+    /// Seiten zeigten sonst „Nicht Part-11-fähig“ und VIT-0402.
+    /// </summary>
+    internal void ShowServiceForScreenshot(string fingerprint, FidoAdminStatus status, IEnumerable<FidoKeyInfo> keys)
+    {
+        ShowSignedByService(fingerprint);
+        KeysResult.Visibility = Visibility.Collapsed;
+        ShowKeysStatus(status);
+        ShowKeys(keys);
     }
 
     // ================= Sperren =================
@@ -707,7 +723,14 @@ public partial class SettingsWindow : Window, IThemedWindow
     /// <summary>Stand und Liste vom Dienst (er allein liest und schreibt die Ablage).</summary>
     private async Task RefreshKeysAsync()
     {
-        var status = await _fido.StatusAsync();
+        ShowKeysStatus(await _fido.StatusAsync());
+        var (keys, error) = await _fido.ListAsync();
+        if (error is not null) ShowKeysResult(error, warn: true);
+        ShowKeys(keys ?? []);
+    }
+
+    private void ShowKeysStatus(FidoAdminStatus? status)
+    {
         var lines = new List<string>();
         if (status is not { } s)
         {
@@ -728,11 +751,12 @@ public partial class SettingsWindow : Window, IThemedWindow
         if (!Services.Auth.WebAuthnApi.Available) lines.Add(CoreText.Error(ErrorCodes.FidoUnavailable));
         if (!_store.Current.Unlock.Methods.Contains("fido")) lines.Add(Loc.T("Keys_MethodOff"));
         KeysStatusText.Text = string.Join(Environment.NewLine, lines);
+    }
 
-        var (keys, error) = await _fido.ListAsync();
-        if (error is not null) ShowKeysResult(error, warn: true);
+    private void ShowKeys(IEnumerable<FidoKeyInfo> keys)
+    {
         var culture = CultureInfo.CurrentCulture;
-        KeysList.ItemsSource = (keys ?? []).OrderBy(k => k.IsActive ? 0 : 1).ThenBy(k => k.Person, StringComparer.CurrentCultureIgnoreCase).Select(k => new KeyRow(k,
+        KeysList.ItemsSource = keys.OrderBy(k => k.IsActive ? 0 : 1).ThenBy(k => k.Person, StringComparer.CurrentCultureIgnoreCase).Select(k => new KeyRow(k,
             $"{k.Label} · {k.Person}",
             k.IsActive
                 ? Loc.F("Keys_RowActive", k.RegisteredAt?.ToLocalTime().ToString("g", culture) ?? "?", k.RegisteredBy,
@@ -955,9 +979,8 @@ public partial class SettingsWindow : Window, IThemedWindow
             }
             else if (link.Connected)
             {
-                var key = Platform.AuditState.PublicKeys().LastOrDefault();
-                (glyph, title, text, brush) = ("", Loc.T("Audit_ModeServiceTitle"), Loc.F("Audit_ModeServiceText", key?.Fingerprint ?? "–"),
-                    "SystemFillColorSuccessBackgroundBrush");
+                ShowSignedByService(Platform.AuditState.PublicKeys().LastOrDefault()?.Fingerprint ?? "–");
+                return;
             }
             else
                 (glyph, title, text, brush) = ("", Loc.T("Audit_ModeOfflineTitle"), Loc.F("Audit_ModeOfflineText", link.Pending),
@@ -965,6 +988,14 @@ public partial class SettingsWindow : Window, IThemedWindow
         }
         else
             (glyph, title, text, brush) = ("", Loc.T("Audit_ModeLocalTitle"), Loc.T("Audit_ModeLocalText"), "SystemFillColorCriticalBackgroundBrush");
+        ShowAuditMode(glyph, title, text, brush);
+    }
+
+    private void ShowSignedByService(string fingerprint) => ShowAuditMode("", Loc.T("Audit_ModeServiceTitle"),
+        Loc.F("Audit_ModeServiceText", fingerprint), "SystemFillColorSuccessBackgroundBrush");
+
+    private void ShowAuditMode(string glyph, string title, string text, string brush)
+    {
         AuditModeGlyph.Text = glyph;
         AuditModeTitle.Text = title;
         AuditModeText.Text = text;

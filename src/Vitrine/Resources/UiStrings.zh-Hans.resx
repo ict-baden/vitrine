@@ -877,6 +877,9 @@
   <data name="Shots_SignMeaning" xml:space="preserve">
     <value>已审核并批准</value>
   </data>
+  <data name="Shots_KeyLost" xml:space="preserve">
+    <value>密钥丢失</value>
+  </data>
   <data name="Shots_SignReason" xml:space="preserve">
     <value>批次 4711 放行</value>
   </data>
@@ -1148,7 +1151,7 @@
     <value>由服务写入并签名</value>
   </data>
   <data name="Audit_ModeServiceText" xml:space="preserve">
-    <value>服务 ICT-Baden Vitrine 写入审计日志并为每个条目签名；用户只能读取日志文件夹。电子签名的登录由服务自行验证（Windows 密码、Microsoft Entra ID）。密钥指纹：{0}</value>
+    <value>服务 ICT-Baden Vitrine 写入审计日志并为每个条目签名；用户只能读取日志文件夹。电子签名的登录由服务自行验证（Windows 密码、Microsoft Entra ID、安全密钥）。密钥指纹：{0}</value>
   </data>
   <data name="Audit_ModeOfflineTitle" xml:space="preserve">
     <value>无法连接服务</value>

@@ -876,6 +876,9 @@ Als .scr umbenannt: Bildschirmschoner</value>
   <data name="Shots_SignMeaning" xml:space="preserve">
     <value>Geprüft und freigegeben</value>
   </data>
+  <data name="Shots_KeyLost" xml:space="preserve">
+    <value>Schlüssel verloren</value>
+  </data>
   <data name="Shots_SignReason" xml:space="preserve">
     <value>Freigabe Charge 4711</value>
   </data>
@@ -1147,7 +1150,7 @@ Als .scr umbenannt: Bildschirmschoner</value>
     <value>Vom Dienst geschrieben und signiert</value>
   </data>
   <data name="Audit_ModeServiceText" xml:space="preserve">
-    <value>Der Dienst ICT-Baden Vitrine schreibt das Protokoll und signiert jeden Eintrag; Benutzer dürfen den Protokollordner nur lesen. Die Anmeldung elektronischer Signaturen prüft er selbst (Windows-Kennwort, Microsoft Entra ID). Fingerabdruck des Schlüssels: {0}</value>
+    <value>Der Dienst ICT-Baden Vitrine schreibt das Protokoll und signiert jeden Eintrag; Benutzer dürfen den Protokollordner nur lesen. Die Anmeldung elektronischer Signaturen prüft er selbst (Windows-Kennwort, Microsoft Entra ID, Sicherheitsschlüssel). Fingerabdruck des Schlüssels: {0}</value>
   </data>
   <data name="Audit_ModeOfflineTitle" xml:space="preserve">
     <value>Dienst nicht erreichbar</value>

@@ -877,6 +877,9 @@ Renommé en .scr : écran de veille</value>
   <data name="Shots_SignMeaning" xml:space="preserve">
     <value>Vérifié et approuvé</value>
   </data>
+  <data name="Shots_KeyLost" xml:space="preserve">
+    <value>Clé perdue</value>
+  </data>
   <data name="Shots_SignReason" xml:space="preserve">
     <value>Libération du lot 4711</value>
   </data>
@@ -1148,7 +1151,7 @@ Renommé en .scr : écran de veille</value>
     <value>Écrit et signé par le service</value>
   </data>
   <data name="Audit_ModeServiceText" xml:space="preserve">
-    <value>Le service ICT-Baden Vitrine écrit le journal et signe chaque entrée ; les utilisateurs peuvent seulement lire le dossier du journal. Il vérifie lui-même la connexion des signatures électroniques (mot de passe Windows, Microsoft Entra ID). Empreinte de la clé : {0}</value>
+    <value>Le service ICT-Baden Vitrine écrit le journal et signe chaque entrée ; les utilisateurs peuvent seulement lire le dossier du journal. Il vérifie lui-même la connexion des signatures électroniques (mot de passe Windows, Microsoft Entra ID, clé de sécurité). Empreinte de la clé : {0}</value>
   </data>
   <data name="Audit_ModeOfflineTitle" xml:space="preserve">
     <value>Service injoignable</value>

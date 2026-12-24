@@ -37,8 +37,8 @@ public static class FailurePolicy
 
 /// <summary>
 /// Zählt Fehlversuche und hält die Wartezeit über einzelne Dialoge hinweg fest: Schließen und neu Öffnen des Dialogs
-/// setzt sie nicht zurück. Zurückgesetzt wird nur nach einem erfolgreichen Entsperren (nicht nach Signatur oder
-/// Admin-Bestätigung, damit eine eigene gültige Anmeldung das Zählen nicht aushebelt).
+/// setzt sie nicht zurück. Zurückgesetzt wird nach einem erfolgreichen Entsperren und zu Beginn jeder Sperre (nicht nach Signatur
+/// oder Admin-Bestätigung, damit eine eigene gültige Anmeldung das Zählen nicht aushebelt).
 /// </summary>
 public sealed class FailureThrottle
 {

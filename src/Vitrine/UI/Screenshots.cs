@@ -8,6 +8,7 @@ using Vitrine.Abstractions;
 using Vitrine.Core.About;
 using Vitrine.Core.Audit;
 using Vitrine.Core.Config;
+using Vitrine.Core.Fido;
 using Vitrine.Core.Localization;
 using Vitrine.Core.Lock;
 using Vitrine.Services.Auth;
@@ -26,6 +27,7 @@ namespace Vitrine.UI;
 internal static class Screenshots
 {
     private const string DemoClientId = "11111111-2222-3333-4444-555555555555";
+    private const string DemoFingerprint = "5d0e9a1c7b2f4e880c6b3a97d1e4f25890ab7c3d6e1f42058b9d7a6c5e3f1024";
     private static bool _mica;
 
     public static async Task RunAsync(App app, string folder)
@@ -80,6 +82,7 @@ internal static class Screenshots
         demo.Audit.Directory = Path.Combine(temp, "logs");
         demo.Audit.EventLog = false;
         demo.Unlock.AllowedGroups = ["LAB\\QA-Supervisors"];
+        demo.Unlock.Methods = ["entra", "windows", "hello", "fido"];
         store.Save(demo);
 
         var session = SessionInfo.Demo(Loc.T("Shots_DemoUser"));
@@ -97,13 +100,16 @@ internal static class Screenshots
             .Replace(temp, AppPaths.MachineDir, StringComparison.OrdinalIgnoreCase)
             .Replace(AppContext.BaseDirectory, programDir, StringComparison.OrdinalIgnoreCase);
         var settings = new SettingsWindow(store, session, lockController, auth, audit, triggers, () => { }, () => { });
-        settings.ShowDefaultAuditFolder();
+        settings.ShowDefaultAuditSettings();
         await ShowOffscreenAsync(settings);
         foreach (var page in SettingsWindow.Pages)
         {
             settings.ShowPage(page);
             await IdleAsync(250);
-            Save(settings, Path.Combine(dir, $"settings-{page}-{theme}.png"), Background());
+            settings.ShowServiceForScreenshot(DemoFingerprint, new FidoAdminStatus("vitrine", 2, 0, null, nameof(FidoStoreKind.Local), null, null, null), DemoKeys());
+            await IdleAsync(50);
+            // Protokoll höher, sonst fehlen die neuesten Einträge mit ihren Schaltflächen
+            Save(settings, Path.Combine(dir, $"settings-{page}-{theme}.png"), Background(), page == "audit" ? 260 : 0);
         }
         // Dialog des Protokollberichts: nur zur Prüfung des Layouts, nicht für docs/assets
         var layoutDir = Path.Combine(dir, "layout");
@@ -214,9 +220,23 @@ internal static class Screenshots
         }
     }
 
+    /// <summary>Registrierte Sicherheitsschlüssel für die Einstellungsseite, Konten und Modell sind Beispiele.</summary>
+    private static FidoKeyInfo[] DemoKeys()
+    {
+        FidoKeyInfo Key(string label, string person, DateTime registered, DateTime? used, DateTime? revoked = null) => new(label, label, person, null,
+            "00000000-1111-2222-3333-444444444444", revoked is null ? nameof(FidoCredentialStatus.Active) : nameof(FidoCredentialStatus.Revoked),
+            registered, "LAB\\key-desk", used, revoked, revoked is null ? null : "LAB\\key-desk", revoked is null ? null : Loc.T("Shots_KeyLost"), "vitrine");
+        return
+        [
+            Key("K-017", "LAB\\operator", new(2026, 10, 5, 9, 12, 0), new DateTime(2026, 10, 19, 10, 40, 0)),
+            Key("K-018", "LAB\\shift-lead", new(2026, 10, 5, 9, 20, 0), new DateTime(2026, 10, 18, 17, 55, 0)),
+            Key("K-009", "LAB\\shift-lead", new(2026, 9, 14, 8, 30, 0), null, new DateTime(2026, 10, 5, 9, 18, 0)),
+        ];
+    }
+
     private static void WriteDemoLog(AuditLog audit)
     {
-        audit.Write(AuditEventType.AppStarted, detail: "Version 0.1.0");
+        audit.Write(AuditEventType.AppStarted, detail: $"Version {AppInfo.Version}");
         audit.Write(AuditEventType.Locked, detail: $"Trigger: {LockTriggers.Hotkey}");
         audit.Write(AuditEventType.UnlockFailed, "LAB\\operator", "windows", ErrorCodes.WrongCredentials);
         audit.Write(AuditEventType.Unlocked, "LAB\\operator", "windows", "Locked for 00:12:31");
@@ -259,10 +279,21 @@ internal static class Screenshots
     private static Brush DesktopBrush() => new LinearGradientBrush(Color.FromRgb(0x2D, 0x5B, 0xD7), Color.FromRgb(0x7A, 0x3F, 0xD1), 45);
 
     /// <summary>Client-Bereich des Fensters (erstes Kind im visuellen Baum), samt Rändern des Inhalts.</summary>
-    private static void Save(Window w, string file, Brush? background)
+    /// <param name="taller">So viel höher zeichnen als das Fenster. Nur das Layout: Ein echtes Fenster begrenzt Windows auf die Bildschirmhöhe.</param>
+    private static void Save(Window w, string file, Brush? background, double taller = 0)
     {
         if (_mica && w is IThemedWindow) { SaveFromScreen(w, file); return; }
-        Save((FrameworkElement)VisualTreeHelper.GetChild(w, 0), file, background);
+        var root = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
+        root.UpdateLayout();
+        if (taller > 0)
+        {
+            // Gleich danach zeichnen: Beim nächsten UpdateLayout bringt das Fenster den Inhalt wieder auf seine Größe
+            var size = new Size(root.ActualWidth, root.ActualHeight + taller);
+            root.Measure(size);
+            root.Arrange(new Rect(size));
+        }
+        Save(root, file, background);
+        if (taller > 0) w.InvalidateMeasure();
     }
 
     /// <summary>Fenster so, wie DWM es zusammensetzt (mit Mica), vom Bildschirm kopieren.</summary>
@@ -282,7 +313,6 @@ internal static class Screenshots
 
     private static void Save(FrameworkElement root, string file, Brush? background)
     {
-        root.UpdateLayout();
         double w = Math.Ceiling(root.ActualWidth), h = Math.Ceiling(root.ActualHeight);
         if (w < 1 || h < 1) throw new InvalidOperationException($"{file}: empty layout");
         var visual = new DrawingVisual();

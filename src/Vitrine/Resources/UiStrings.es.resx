@@ -877,6 +877,9 @@ Renombrado a .scr: protector de pantalla</value>
   <data name="Shots_SignMeaning" xml:space="preserve">
     <value>Revisado y aprobado</value>
   </data>
+  <data name="Shots_KeyLost" xml:space="preserve">
+    <value>Llave perdida</value>
+  </data>
   <data name="Shots_SignReason" xml:space="preserve">
     <value>Liberación del lote 4711</value>
   </data>
@@ -1148,7 +1151,7 @@ Renombrado a .scr: protector de pantalla</value>
     <value>Escrito y firmado por el servicio</value>
   </data>
   <data name="Audit_ModeServiceText" xml:space="preserve">
-    <value>El servicio ICT-Baden Vitrine escribe el registro y firma cada entrada; los usuarios solo pueden leer la carpeta del registro. Comprueba él mismo el inicio de sesión de las firmas electrónicas (contraseña de Windows, Microsoft Entra ID). Huella de la clave: {0}</value>
+    <value>El servicio ICT-Baden Vitrine escribe el registro y firma cada entrada; los usuarios solo pueden leer la carpeta del registro. Comprueba él mismo el inicio de sesión de las firmas electrónicas (contraseña de Windows, Microsoft Entra ID, llave de seguridad). Huella de la clave: {0}</value>
   </data>
   <data name="Audit_ModeOfflineTitle" xml:space="preserve">
     <value>Servicio no disponible</value>
