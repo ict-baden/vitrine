@@ -726,6 +726,12 @@
   <data name="Prompt_AttemptsLeft" xml:space="preserve">
     <value>剩余尝试次数：{0}。</value>
   </data>
+  <data name="Prompt_CapsLock" xml:space="preserve">
+    <value>大写锁定已打开</value>
+  </data>
+  <data name="Prompt_KeyboardLayout" xml:space="preserve">
+    <value>键盘：{0}</value>
+  </data>
   <data name="Prompt_Confirm" xml:space="preserve">
     <value>确认</value>
   </data>

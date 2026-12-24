@@ -70,6 +70,15 @@
                         </StackPanel>
                         <TextBlock x:Name="SecretLabel" Text="{ui:T Prompt_Password}" Style="{StaticResource Caption}" Margin="2,12,0,6"/>
                         <PasswordBox x:Name="SecretBox" MaxLength="1024" AutomationProperties.LabeledBy="{Binding ElementName=SecretLabel}"/>
+                        <!-- Feststelltaste und Belegung: nur Anzeige (KeyboardHint in Vitrine.Core) -->
+                        <WrapPanel x:Name="KeyboardRow" Margin="2,8,0,0" Visibility="Collapsed">
+                            <StackPanel x:Name="CapsLockHint" Orientation="Horizontal" Margin="0,0,16,0">
+                                <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
+                                <TextBlock x:Name="CapsLockText" Text="{ui:T Prompt_CapsLock}" Style="{StaticResource Caption}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                            <TextBlock x:Name="LayoutHint" Style="{StaticResource Caption}"/>
+                        </WrapPanel>
                     </StackPanel>
 
                     <Border x:Name="ExternalPanel" Margin="0,18,0,0" CornerRadius="8" Padding="16,14"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -9,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Vitrine.Abstractions;
+using Vitrine.Core.Lock;
 using Vitrine.Services.Interop;
 
 namespace Vitrine.UI;
@@ -62,6 +64,9 @@ public sealed class PromptRequest
     /// Meldungen eines schon geschlossenen Dialogs werden so erkannt und ignoriert.
     /// </summary>
     public Action<UnlockWindow, bool>? ExternalFlowChanged { get; init; }
+
+    /// <summary>Feststelltaste und Belegung; null = von Windows lesen. Nur Screenshots und Tests geben etwas vor.</summary>
+    public Func<KeyboardStatus>? Keyboard { get; init; }
 }
 
 public partial class UnlockWindow : Window
@@ -75,6 +80,8 @@ public partial class UnlockWindow : Window
     private bool _busy;
     private DateTime _lockedUntil = DateTime.MinValue;
     private bool _emergency;
+    private readonly Func<KeyboardStatus> _keyboard;
+    private KeyboardHint? _keyboardHint;
 
     public Task<AuthOutcome?> Result => _tcs.Task;
 
@@ -89,6 +96,7 @@ public partial class UnlockWindow : Window
         if (resources is not null) Resources.MergedDictionaries.Add(resources);
         InitializeComponent();
         _req = req;
+        _keyboard = req.Keyboard ?? new KeyboardReader().Read;
         _method = req.Methods.FirstOrDefault(m => m.Id == req.PreferredMethod) ?? req.Methods[0];
 
         Heading.Text = req.Heading;
@@ -231,9 +239,29 @@ public partial class UnlockWindow : Window
                 };
                 break;
         }
+        UpdateKeyboardHint();
         if (_req.Kind == PromptKind.Unlock)
             OkText.Text = m.Input == AuthInputKind.External ? Loc.F("Prompt_ContinueWith", ShortName(m)) : Loc.T("Prompt_Unlock");
         if (IsLoaded) FocusFirstField();
+    }
+
+    /// <summary>
+    /// Feststelltaste und Belegung unter dem Kennwort. Mit dem Takt des Zeitlimits statt nach Tastendrücken: Den Wechsel der
+    /// Belegung meldet Windows nicht als Taste, und die Feststelltaste kann schon vor dem Öffnen an gewesen sein.
+    /// </summary>
+    internal void UpdateKeyboardHint()
+    {
+        var hint = KeyboardHint.For(_keyboard(), _method.Input);
+        if (hint == _keyboardHint) return;
+        bool capsLockNew = hint.CapsLock && _keyboardHint is { CapsLock: false };
+        _keyboardHint = hint;
+        LayoutHint.Text = hint.Layout is { } layout ? Loc.F("Prompt_KeyboardLayout", layout) : "";
+        CapsLockHint.Visibility = hint.CapsLock ? Visibility.Visible : Visibility.Collapsed;
+        LayoutHint.Visibility = hint.Layout is null ? Visibility.Collapsed : Visibility.Visible;
+        KeyboardRow.Visibility = hint == KeyboardHint.None ? Visibility.Collapsed : Visibility.Visible;
+        // Für die Sprachausgabe: beim Kennwortfeld und sofort, wenn die Feststelltaste gerade eingeschaltet wurde
+        AutomationProperties.SetHelpText(SecretBox, string.Join(". ", new[] { hint.CapsLock ? CapsLockText.Text : "", LayoutHint.Text }.Where(t => t.Length > 0)));
+        if (capsLockNew) UIElementAutomationPeer.CreatePeerForElement(CapsLockText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     /// <summary>Notfall-Anmeldung ein- bzw. ausschalten: nur Windows-Kennwort, Begründung verlangt, Hinweis sichtbar.</summary>
@@ -415,6 +443,7 @@ public partial class UnlockWindow : Window
 
     private void OnTimeoutTick(object? sender, EventArgs e)
     {
+        UpdateKeyboardHint();
         if (_busy) return;
         var total = Math.Max(5, _req.TimeoutSeconds);
         var left = (_deadline - DateTime.Now).TotalSeconds;

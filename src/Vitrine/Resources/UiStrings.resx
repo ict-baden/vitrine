@@ -725,6 +725,12 @@ Renamed to .scr: screen saver</value>
   <data name="Prompt_AttemptsLeft" xml:space="preserve">
     <value>Attempts left: {0}.</value>
   </data>
+  <data name="Prompt_CapsLock" xml:space="preserve">
+    <value>Caps Lock is on</value>
+  </data>
+  <data name="Prompt_KeyboardLayout" xml:space="preserve">
+    <value>Keyboard: {0}</value>
+  </data>
   <data name="Prompt_Confirm" xml:space="preserve">
     <value>Confirm</value>
   </data>

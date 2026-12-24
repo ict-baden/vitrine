@@ -148,6 +148,7 @@ internal static class Screenshots
                 PreferredMethod = method,
                 DefaultUser = session.Upn,
                 TimeoutSeconds = 3600,
+                Keyboard = () => KeyboardStatus.Unknown, // nicht die des Build-Rechners
                 Verify = (_, _, _) => Task.FromResult<(AuthOutcome?, string?, TimeSpan)>((null, null, TimeSpan.Zero)),
             });
             await ShowOffscreenAsync(prompt);
@@ -157,17 +158,19 @@ internal static class Screenshots
             prompt.Close();
         }
 
-        // ---- Reiter der Verfahren mit 2–5 Verfahren (nur zur Prüfung des Layouts, Unterordner „layout“, nicht für docs/assets) ----
+        // ---- Reiter der Verfahren mit 2–5 Verfahren, Tastaturhinweise (nur zur Prüfung des Layouts, Unterordner „layout“, nicht für docs/assets) ----
         var layoutDir = Path.Combine(dir, "layout");
         Directory.CreateDirectory(layoutDir);
-        string[][] layouts =
-        [
-            ["entra", "windows"],
-            ["entra", "windows", "windowslogon"],
-            ["entra", "windows", "hello", "windowslogon"],
-            ["entra", "windows", "hello", "windowslogon", "pin"],
-        ];
-        foreach (var ids in layouts)
+        // Dazu einmal mit den Hinweisen auf Feststelltaste und Belegung unter dem Kennwort
+        var capsLock = new KeyboardStatus(true, "US", ["US", "Deutsch"]);
+        foreach (var (name, ids, keyboard) in new (string, string[], KeyboardStatus?)[]
+                 {
+                     ("unlock-2", ["entra", "windows"], null),
+                     ("unlock-3", ["entra", "windows", "windowslogon"], null),
+                     ("unlock-4", ["entra", "windows", "hello", "windowslogon"], null),
+                     ("unlock-5", ["entra", "windows", "hello", "windowslogon", "pin"], null),
+                     ("unlock-keyboard", ["windows", "hello"], capsLock),
+                 })
         {
             var prompt = new UnlockWindow(new PromptRequest
             {
@@ -180,11 +183,12 @@ internal static class Screenshots
                 PreferredMethod = "windows",
                 DefaultUser = session.Upn,
                 TimeoutSeconds = 3600,
+                Keyboard = () => keyboard ?? KeyboardStatus.Unknown,
                 Verify = (_, _, _) => Task.FromResult<(AuthOutcome?, string?, TimeSpan)>((null, null, TimeSpan.Zero)),
             });
             await ShowOffscreenAsync(prompt);
             await IdleAsync(300);
-            Save(prompt, Path.Combine(layoutDir, $"unlock-{ids.Length}-{theme}.png"), null);
+            Save(prompt, Path.Combine(layoutDir, $"{name}-{theme}.png"), null);
             prompt.Close();
         }
 

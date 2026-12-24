@@ -726,6 +726,12 @@ Renommé en .scr : écran de veille</value>
   <data name="Prompt_AttemptsLeft" xml:space="preserve">
     <value>Tentatives restantes : {0}.</value>
   </data>
+  <data name="Prompt_CapsLock" xml:space="preserve">
+    <value>Verr. maj. est activé</value>
+  </data>
+  <data name="Prompt_KeyboardLayout" xml:space="preserve">
+    <value>Clavier : {0}</value>
+  </data>
   <data name="Prompt_Confirm" xml:space="preserve">
     <value>Confirmer</value>
   </data>

@@ -187,6 +187,8 @@ The lock shortcut opens the dialog in every mode; modifier keys alone open nothi
 
 **The dialog** (*Vitrine – Unlock*) appears on the monitor with the mouse pointer: initials, name, *Locked since HH:mm · computer*, and optionally a company logo (`Appearance.LogoPath`, PNG or JPG). With more than one method there is a switch **Microsoft · Password · Hello · PIN** (or the name of a plugin). For Microsoft and Hello the button reads *Continue with Microsoft* or *Continue with Hello*, otherwise *Unlock*. Footer: *Sign-ins are recorded in the audit log.*
 
+**Keyboard** (since 1.0.1). With a password or PIN field, the dialog shows *Caps Lock is on* while it is, and *Keyboard: name* with the active keyboard layout if Windows has more than one (the name comes from Windows, in the language of Windows). It only shows them: to change the layout, press <kbd>Alt</kbd>+<kbd>Shift</kbd> if that shortcut is set up in Windows; <kbd>Win</kbd>+<kbd>Space</kbd> is blocked like all Windows keys.
+
 - **Which methods appear?** *Microsoft* only with an application ID (`Entra.ClientId`), *Hello* only when Windows Hello is available, *PIN* (the unlock password) only when one is set, plugins only when listed in `Unlock.Methods`. Who may unlock and what each method checks: [Sign-in and permissions](sign-in.md).
 - **User name** is filled in with the UPN or `DOMAIN\name` of the signed-in person (*Fill in the user name*, default on).
 - **Timeout** (*Dialog closes after*, default 30 s, at least 5 s) is shown as a shrinking bar. Every key in the dialog and every mouse movement over it resets it. <kbd>Esc</kbd> or *Cancel* closes the dialog; everything stays locked.

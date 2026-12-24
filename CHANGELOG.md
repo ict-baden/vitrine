@@ -6,6 +6,9 @@ Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://ke
 
 **Auf 0.5.1 folgt 1.0.1, eine Version 1.0.0 gibt es bewusst nicht:** Die veröffentlichten MSIs bis 0.5.1 halten 1.0.0 für einen der alten internen Builds und würden es ohne Meldung durch sich selbst ersetzen; ab 1.0.1 melden sie, dass eine neuere Version installiert ist. Die Versionsnummer sagt nichts über den Teststand: Vitrine ist weiterhin nicht signiert und nicht auf echten Geräten durchgetestet ([Grenzen](docs/limitations.md)).
 
+### Neu
+- **Entsperr-Dialog zeigt Feststelltaste und Tastaturbelegung:** Unter dem Kennwort steht „Feststelltaste ist an“ und, wenn in Windows mehrere Belegungen eingerichtet sind, die aktive („Tastatur: US“). Beides war nicht zu sehen, und jeder Versuch damit zählt als Fehlversuch. Der Dialog zeigt es nur an; Win+Leertaste bleibt gesperrt.
+
 ### Geändert
 - **„Windows sperren“ trennt jetzt meist die Sitzung:** Solange der Dienst Win+L abschaltet, kann Windows sich nicht sperren. Die Rückfälle (`FailureAction = LockWorkstation`, ein Administrator-Fenster im Vordergrund) trennen stattdessen die Sitzung (VIT-0161): Windows zeigt den Anmeldebildschirm, Programme laufen weiter, eine Remotedesktop-Verbindung endet.
 - **Hinweis bei „Aktion nach zu vielen Fehlversuchen“:** Abmelden und Herunterfahren beenden laufende Programme sofort, ungespeicherte Daten gehen verloren – und jeder an der Tastatur kann das mit falschen oder abgebrochenen Anmeldungen auslösen. Das sagen jetzt die Einstellungen (alle fünf Sprachen), die Gruppenrichtlinie (ADML, Englisch und Deutsch) und die Dokumentation, mit dem Rat, auf Mess- und Leitstandrechnern „Windows sperren“ zu wählen. Verhalten und Standard („Nichts“) bleiben.

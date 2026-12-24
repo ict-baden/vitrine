@@ -725,6 +725,12 @@ Als .scr umbenannt: Bildschirmschoner</value>
   <data name="Prompt_AttemptsLeft" xml:space="preserve">
     <value>Verbleibende Versuche: {0}.</value>
   </data>
+  <data name="Prompt_CapsLock" xml:space="preserve">
+    <value>Feststelltaste ist an</value>
+  </data>
+  <data name="Prompt_KeyboardLayout" xml:space="preserve">
+    <value>Tastatur: {0}</value>
+  </data>
   <data name="Prompt_Confirm" xml:space="preserve">
     <value>Bestätigen</value>
   </data>
