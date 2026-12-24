@@ -37,6 +37,15 @@ confirmation – group changes take effect at the next confirmation.
 administrator, the settings open directly (as before for administrators). Otherwise Vitrine asks for a sign-in
 ("Administrator required") and accepts a configuration administrator or an auditor. An auditor gets the settings
 **read-only**: only the page *Audit log* (verify, open folder, authorization report), all switches locked, no *Save*.
+
+**Settings and the lock** (since 1.0.1). If the workstation locks while the settings are open and **another person**
+unlocks, the settings stay open only if that person may open them the same way – a configuration administrator, or an
+auditor for the read-only view. From then on, that person is the `Actor` of saved changes. For everyone else, also after
+unlocking with the shared unlock password, the settings close and unsaved changes are lost. The same person keeps the
+window, whatever sign-in method was used. After another person has unlocked, the settings no longer open without a
+sign-in just because the Windows session user is a configuration administrator. With `Security.SettingsAdminOnly` off
+the window stays open, and only the `Actor` changes.
+
 **Exiting** with `Security.ExitRequiresAdmin` on needs a configuration administrator, as before always with a sign-in.
 
 The interface name for other parts of Vitrine is `IRoleCheck` (`IsConfigAdmin`, `IsRegistrar`, `IsAuditor`) in
@@ -104,7 +113,8 @@ number of changes (`changes`) and, if a reason was given, `reason`. Lists are wr
 fit into an entry: values are shortened to 200 characters, and changes beyond 29 are listed by name under `more`.
 
 The `Actor` is the person who opened the settings: the Windows session user when no confirmation was needed, otherwise
-the person who confirmed.
+the person who confirmed. If another person unlocks the workstation while the settings are open, see
+[Roles](#roles).
 
 With `Security.ReasonRequiredForConfigChanges` (default off) *Save* first opens a dialog that lists the changes and
 asks for a reason (at least `Security.ReasonMinLength` characters). Without a reason nothing is saved. The setting

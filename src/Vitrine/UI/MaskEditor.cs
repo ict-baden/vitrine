@@ -17,7 +17,8 @@ namespace Vitrine.UI;
 internal static class MaskEditor
 {
     /// <summary>Neue Liste, oder null wenn abgebrochen.</summary>
-    public static Task<List<MaskRegion>?> EditAsync(IReadOnlyList<MaskRegion> current)
+    /// <param name="cancel">Verwirft die Bearbeitung (die Einstellungen wurden geschlossen); auf dem UI-Thread auslösen.</param>
+    public static Task<List<MaskRegion>?> EditAsync(IReadOnlyList<MaskRegion> current, CancellationToken cancel = default)
     {
         var done = new TaskCompletionSource<List<MaskRegion>?>();
         var masks = current.Select(m => m.Normalized()).ToList();
@@ -40,6 +41,7 @@ internal static class MaskEditor
             w.Show();
         }
         windows.FirstOrDefault(w => w.IsPrimary)?.Activate();
+        cancel.Register(() => Finish(apply: false));
         return done.Task;
     }
 

@@ -104,6 +104,15 @@ public sealed class LockController : IDisposable
     public string? LockedBy { get; private set; }
     public string? LastUnlockedBy { get; private set; }
 
+    /// <summary>Wer zuletzt entsperrt hat (ohne Token); null = seit dem Start noch niemand.</summary>
+    public AuthOutcome? LastUnlock { get; private set; }
+
+    /// <summary>
+    /// Jemand hat entsperrt – vor <see cref="StatusChanged"/> und noch vor der ersten Eingabe ausgelöst: Offene Einstellungen
+    /// prüfen darin, ob sie dieser Person gehören dürfen.
+    /// </summary>
+    public event Action<AuthOutcome>? PersonUnlocked;
+
     /// <summary>Rollenprüfung (Roles.*, Security.LocalAdministratorsArePrivileged); auch für andere Teile der App.</summary>
     public RoleCheck Roles { get; }
 
@@ -280,6 +289,8 @@ public sealed class LockController : IDisposable
         }
         ScriptRunner.Run(Cfg.Scripts.OnUnlock, "unlock", Cfg.Scripts.TimeoutSeconds,
             new Dictionary<string, string?> { ["user"] = who.UserName, ["method"] = method });
+        LastUnlock = who.WithTokens(new Dictionary<string, string>());
+        PersonUnlocked?.Invoke(LastUnlock);
         StatusChanged?.Invoke(Status);
 
         if (ExitOnUnlock) System.Windows.Application.Current.Shutdown();

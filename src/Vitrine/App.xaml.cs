@@ -8,6 +8,7 @@ using Vitrine.Core.Audit;
 using Vitrine.Core.Auth;
 using Vitrine.Abstractions;
 using Vitrine.Core.Config;
+using Vitrine.Core.Governance;
 using Vitrine.Core.Localization;
 using Vitrine.Core.Lock;
 using Vitrine.Platform;
@@ -309,14 +310,15 @@ public partial class App : Application
         }
 
         // Rollen (Roles.*): Einstellungs-Administratoren öffnen alles, Prüfer nur das Protokoll (ohne Ändern). Der Benutzer
-        // der Sitzung braucht keinen Dialog, wenn er Einstellungs-Administrator ist (wie früher als Administrator).
+        // der Sitzung braucht keinen Dialog, wenn er Einstellungs-Administrator ist (wie früher als Administrator) – außer,
+        // zuletzt hat jemand anderes entsperrt und sitzt jetzt am Gerät.
         var sec = _store.Current.Security;
         var access = SettingsAccess.Full;
         AuthOutcome? who = null;
         if (sec.SettingsAdminOnly)
         {
             var session = _session.AsOutcome();
-            if (_lock.Roles.IsConfigAdmin(session)) who = session;
+            if (_lock.Roles.IsConfigAdmin(session) && (_lock.LastUnlock is not { } last || SettingsHandover.SamePerson(session, last))) who = session;
             else
             {
                 who = await _lock.RequireRoleAsync(Loc.T("Admin_OpenSettings"), "open settings", [VitrineRole.ConfigAdmin, VitrineRole.Auditor]);

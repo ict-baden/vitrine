@@ -50,7 +50,8 @@ public partial class SettingsWindow : Window, IThemedWindow
     private VitrineConfig _edit = new();
     private string _savedJson = "";
     private readonly SettingsAccess _access;
-    private readonly AuthOutcome? _operator;
+    private AuthOutcome? _operator;
+    private readonly CancellationTokenSource _closed = new();
     private readonly FidoAdministration _fido;
 
     /// <summary>
@@ -128,6 +129,23 @@ public partial class SettingsWindow : Window, IThemedWindow
         Closed += (_, _) => _lock.StatusChanged -= OnLockStatus;
         _lock.ResponsibilityChanged += OnResponsibility;
         Closed += (_, _) => _lock.ResponsibilityChanged -= OnResponsibility;
+        _lock.PersonUnlocked += OnPersonUnlocked;
+        Closed += (_, _) => _lock.PersonUnlocked -= OnPersonUnlocked;
+        Closed += (_, _) => _closed.Cancel();
+    }
+
+    /// <summary>
+    /// Nach dem Entsperren durch eine andere Person bleiben die Einstellungen nur offen, wenn sie sie auch öffnen dürfte
+    /// (<see cref="SettingsHandover"/>); ab dann steht sie als Person im Protokoll. Sonst zu, ungespeicherte Änderungen verfallen.
+    /// </summary>
+    private void OnPersonUnlocked(AuthOutcome who)
+    {
+        switch (SettingsHandover.After(_operator ?? _session.AsOutcome(), who, _access == SettingsAccess.AuditOnly,
+                    _lock.Roles.IsConfigAdmin(who), _lock.Roles.IsAuditor(who), _store.Current.Security.SettingsAdminOnly))
+        {
+            case SettingsHandoverResult.TakeOver: _operator = who; break;
+            case SettingsHandoverResult.Close: Close(); break;
+        }
     }
 
     /// <summary>Seiten für ShowPage und die Screenshots.</summary>
@@ -616,7 +634,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         WindowState = WindowState.Minimized;
         try
         {
-            if (await MaskEditor.EditAsync(_edit.Appearance.Masks) is { } masks)
+            if (await MaskEditor.EditAsync(_edit.Appearance.Masks, _closed.Token) is { } masks)
             {
                 _edit.Appearance.Masks = masks;
                 DataContext = null;
@@ -625,8 +643,11 @@ public partial class SettingsWindow : Window, IThemedWindow
         }
         finally
         {
-            WindowState = state;
-            Activate();
+            if (!_closed.IsCancellationRequested)
+            {
+                WindowState = state;
+                Activate();
+            }
         }
     }
 
