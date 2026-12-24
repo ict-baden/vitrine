@@ -159,6 +159,9 @@ public sealed class AuditPipeTests : IDisposable
         using var link = Link(() => now);
         var reports = new List<AuditDeliveryReport>();
         link.Delivery += r => { lock (reports) reports.Add(r); };
+        // Auf das Ende der Verbindung warten: „nicht verbunden“ gilt auch schon, bevor sie steht – dann wäre der Grund noch offen
+        var closed = false;
+        link.StateChanged += connected => { if (!connected) Volatile.Write(ref closed, true); };
         var app = new AuditLog(new AuditSettings { Directory = _dir.Path, EventLog = false }, "operator");
         app.UseForwarder(link);
         link.Start();
@@ -171,7 +174,7 @@ public sealed class AuditPipeTests : IDisposable
         Assert.Contains(Environment.ProcessPath!, error, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(other, error, StringComparison.OrdinalIgnoreCase);
 
-        await WaitUntil(() => link.Pending == 1 && !link.Connected);
+        await WaitUntil(() => Volatile.Read(ref closed) && link.Pending == 1);
         now += AuditOutbox.ReportAfter;
         link.CheckDelivery();
         var report = Assert.Single(reports);
