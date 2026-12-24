@@ -371,9 +371,10 @@ public partial class App : Application
     private async Task ExitAsync()
     {
         if (_lock.Status == LockStatus.Locked) return;
+        // Vor der Bestätigung: Bliebe die Frage danach offen, könnte nach einer Sperre jemand anderes mit ihr beenden
+        if (_settings is { MustAsk: true } settings && !await settings.TryCloseAsync()) return;
         if (_store.Current.Security.ExitRequiresAdmin && !await _lock.RequireAdminAsync(Loc.T("Admin_Exit"), "exit Vitrine"))
             return;
-        if (_settings is { } settings && !await settings.TryCloseAsync()) return; // ungespeicherte Änderungen: abgebrochen
         if (_lock.Status == LockStatus.Locked) return; // nie aus einer Sperre heraus beenden
         _exiting = true;
         ServiceLink.Exit();

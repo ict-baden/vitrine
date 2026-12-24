@@ -194,19 +194,31 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private bool HasChanges => Serialize(_edit) != _savedJson || ScheduleBox.Text.Trim() != ScheduleText(_edit.Lock.Schedule).Trim();
 
+    /// <summary>Gingen beim Schließen jetzt Änderungen verloren?</summary>
+    internal bool MustAsk
+    {
+        get
+        {
+            CommitFocusedField();
+            return SettingsClosing.MustAsk(HasChanges, _access == SettingsAccess.AuditOnly, _closeNow, _saving);
+        }
+    }
+
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        CommitFocusedField();
-        if (!SettingsClosing.MustAsk(HasChanges, _access == SettingsAccess.AuditOnly, _closeNow, _saving)) return;
+        if (!MustAsk) return;
         e.Cancel = true;
         // Nicht im Ereignis selbst: Speichern wartet eventuell auf die UAC-Abfrage
-        Dispatcher.BeginInvoke(() => _ = TryCloseAsync());
+        Dispatcher.BeginInvoke(async () => await TryCloseAsync());
     }
 
     /// <summary>Ohne Rückfrage schließen, ungespeicherte Änderungen verfallen.</summary>
     internal void CloseNow()
     {
         _closeNow = true;
+        // Offene Dialoge zuerst: Nimmt Windows sie mit ihrem Besitzer weg, kehrt ShowDialog nie zurück, und alle anderen Fenster
+        // von Vitrine bleiben gesperrt
+        foreach (var dialog in OwnedWindows.Cast<Window>().ToList()) dialog.Close();
         Close();
     }
 
@@ -215,8 +227,7 @@ public partial class SettingsWindow : Window, IThemedWindow
     {
         if (_closed.IsCancellationRequested) return true;
         if (_asking) return false;
-        CommitFocusedField();
-        if (SettingsClosing.MustAsk(HasChanges, _access == SettingsAccess.AuditOnly, _closeNow, _saving))
+        if (MustAsk)
         {
             _asking = true;
             try

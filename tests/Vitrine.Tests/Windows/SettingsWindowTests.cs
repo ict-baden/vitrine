@@ -46,11 +46,11 @@ public sealed class SettingsWindowTests
             _triggers = new TriggerService(_lock, Store, active: false);
         }
 
-        /// <summary>Fragen im Fenster beantwortet <paramref name="answer"/>; null = es darf keine kommen.</summary>
-        public SettingsWindow Open(UnsavedChoice? answer = null, SettingsAccess access = SettingsAccess.Full, SettingsDraft? draft = null)
+        /// <summary>Die Frage nach Änderungen beantwortet <paramref name="answer"/>; ohne Angabe bliebe das Fenster offen, es darf also keine kommen.</summary>
+        public SettingsWindow Open(UnsavedChoice answer = UnsavedChoice.Cancel, SettingsAccess access = SettingsAccess.Full, SettingsDraft? draft = null)
         {
             var w = new SettingsWindow(Store, _session, _lock, _auth, _audit, _triggers, () => { }, () => { }, access, null, draft);
-            w.AskUnsaved = () => answer ?? throw new InvalidOperationException("Frage nicht erwartet");
+            w.AskUnsaved = () => answer;
             w.Closed += (_, _) => Closed++;
             return w;
         }
@@ -213,6 +213,39 @@ public sealed class SettingsWindowTests
         w.CloseNow();
         return Task.CompletedTask;
     });
+
+    /// <summary>
+    /// Entsperrt jemand anderes, während die Frage offen ist, muss mit dem Fenster auch sie zugehen – und der Aufruf enden. Hierfür
+    /// sind Fenster und Dialog kurz da, außerhalb des Bildschirms.
+    /// </summary>
+    [Fact]
+    public async Task Fenster_und_offene_Frage_schliessen_zusammen()
+    {
+        var test = WpfHost.RunAsync(async () =>
+        {
+            using var setup = new Setup();
+            var w = setup.Open();
+            w.AskUnsaved = () => UnsavedDialog.Ask(w);
+            w.ShowActivated = w.ShowInTaskbar = false;
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            w.Left = w.Top = -32000;
+            w.Show();
+            Edit(w).Lock.IdleMinutes = 17;
+            var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            poll.Tick += (_, _) =>
+            {
+                if (w.OwnedWindows.Count == 0) return;
+                poll.Stop();
+                w.CloseNow();
+            };
+            poll.Start();
+            Assert.False(await w.TryCloseAsync());
+            Assert.Equal(1, setup.Closed);
+            Assert.Equal(0, setup.Store.Editable.Lock.IdleMinutes);
+        });
+        Assert.Same(test, await Task.WhenAny(test, Task.Delay(TimeSpan.FromSeconds(60))));
+        await test;
+    }
 
     private static IEnumerable<TextBox> Boxes(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
         .SelectMany(c => c is TextBox box ? [box] : Boxes(c));
