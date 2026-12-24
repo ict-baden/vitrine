@@ -401,7 +401,9 @@ share; the share's permissions are your responsibility.
 With the service, the **service** writes the copy – on a domain computer as the **computer account**
 (`DOMAIN\COMPUTER$`), not as the user. Give the computer accounts (e.g. the group *Domain Computers*) the right to
 create and append files on the share, and nobody else the right to change them. The service also puts
-`<COMPUTERNAME>-audit-keys.json` there, so the copy can be verified on the server.
+`<COMPUTERNAME>-audit-keys.json` there, so the copy can be verified on the server. Lines and key file are written in
+the background: a share that does not answer delays neither the service nor the entries. If the key file could not be
+written, the service tries again with a later entry, at most every five minutes.
 
 ## Windows event log
 

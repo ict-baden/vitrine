@@ -38,6 +38,16 @@ public sealed class SignedAuditLog
     private readonly Func<DateTimeOffset> _clock;
     private readonly string _machine;
     private string? _keysWrittenFor;
+    private readonly object _netKeysGate = new();
+    private string? _netKeysWrittenFor;
+    private bool _netKeysPending;
+    private DateTimeOffset? _netKeysFailed;
+
+    /// <summary>Nach einem Fehler frühestens so viel später die Schlüsseldatei der Netzkopie erneut schreiben.</summary>
+    internal static readonly TimeSpan NetKeysRetry = TimeSpan.FromMinutes(5);
+
+    /// <summary>Warteschlange der Netzkopie (andere nur in Tests).</summary>
+    internal AuditLog.NetworkCopyQueue NetworkCopies { get; init; } = AuditLog.NetworkCopies;
 
     public SignedAuditLog(Func<AuditSettings> settings, IAuditKeyStore keys, IAuditAnchorStore anchors, IAuditSink? sink = null,
         Func<DateTimeOffset>? clock = null, string? machine = null)
@@ -260,7 +270,7 @@ public sealed class SignedAuditLog
         if (!string.IsNullOrWhiteSpace(settings.NetworkDirectory))
         {
             var dir = Environment.ExpandEnvironmentVariables(settings.NetworkDirectory);
-            AuditLog.NetworkCopies.Enqueue(Path.Combine(dir, $"{_machine}-{Path.GetFileName(file)}"), line + "\n");
+            NetworkCopies.Enqueue(Path.Combine(dir, $"{_machine}-{Path.GetFileName(file)}"), line + "\n");
         }
         if (settings.EventLog)
         {
@@ -276,8 +286,9 @@ public sealed class SignedAuditLog
     /// </summary>
     private void WriteKeyFile(IAuditSigner current)
     {
+        CopyKeyFile(current);
         var dir = LogDirectory;
-        var marker = $"{dir}|{current.PublicKey.Id}|{_settings().NetworkDirectory}";
+        var marker = $"{dir}|{current.PublicKey.Id}";
         if (_keysWrittenFor == marker) return;
         var json = AuditKeyFile.Serialize(_machine, _keys.PublicKeys());
         Directory.CreateDirectory(dir);
@@ -285,16 +296,32 @@ public sealed class SignedAuditLog
         var keysFile = Path.Combine(dir, AuditVerifyOptions.KeysFileSuffix);
         RefuseReparsePoint(keysFile);
         File.WriteAllText(keysFile, json);
-        if (_settings().NetworkDirectory is { Length: > 0 } net)
-        {
-            try
-            {
-                var target = Environment.ExpandEnvironmentVariables(net);
-                Directory.CreateDirectory(target);
-                File.WriteAllText(Path.Combine(target, $"{_machine}-{AuditVerifyOptions.KeysFileSuffix}"), json);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
-        }
         _keysWrittenFor = marker;
+    }
+
+    /// <summary>
+    /// Schlüsseldatei der Netzkopie über deren Warteschlange, nie hier: Ist die Freigabe nicht erreichbar, hielte sie sonst den
+    /// ersten Eintrag und damit den Start des Dienstes auf. Scheitert es, versucht es ein späterer Eintrag erneut.
+    /// </summary>
+    private void CopyKeyFile(IAuditSigner current)
+    {
+        if (string.IsNullOrWhiteSpace(_settings().NetworkDirectory)) return;
+        var net = Environment.ExpandEnvironmentVariables(_settings().NetworkDirectory!);
+        var marker = $"{net}|{current.PublicKey.Id}";
+        lock (_netKeysGate)
+        {
+            if (_netKeysWrittenFor == marker || _netKeysPending) return;
+            if (_netKeysFailed is { } failed && (_clock() - failed).Duration() < NetKeysRetry) return;
+            _netKeysPending = true;
+        }
+        NetworkCopies.Replace(Path.Combine(net, $"{_machine}-{AuditVerifyOptions.KeysFileSuffix}"), AuditKeyFile.Serialize(_machine, _keys.PublicKeys()), ok =>
+        {
+            lock (_netKeysGate)
+            {
+                _netKeysPending = false;
+                _netKeysFailed = ok ? null : _clock();
+                if (ok) _netKeysWrittenFor = marker;
+            }
+        });
     }
 }

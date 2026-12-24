@@ -484,16 +484,27 @@ public sealed class AuditLog
 
     /// <summary>
     /// Netzkopie in einem eigenen Thread, Einträge in Schreibreihenfolge. Höchstens 10 000 Zeilen warten; ist die Freigabe so
-    /// lange weg, fehlen weitere in der Kopie (nie im lokalen Protokoll, das maßgeblich ist).
+    /// lange weg, fehlen weitere in der Kopie (nie im lokalen Protokoll, das maßgeblich ist). Auch die Schlüsseldatei der
+    /// Kopie geht hierüber: Eine nicht erreichbare Freigabe hält jeden Zugriff rund 20 Sekunden auf.
     /// </summary>
-    internal sealed class NetworkCopyQueue
+    /// <param name="append">Zeile anhängen, <paramref name="replace"/> Datei ersetzen; true = geschrieben (andere nur in Tests).</param>
+    internal sealed class NetworkCopyQueue(Func<string, string, bool>? append = null, Func<string, string, bool>? replace = null)
     {
-        private readonly System.Collections.Concurrent.BlockingCollection<(string File, string Line)> _queue = new(10_000);
+        private readonly record struct Job(string File, string Text, bool Replace, Action<bool>? Done);
+
+        private readonly Func<string, string, bool> _append = append ?? TryAppendCopy;
+        private readonly Func<string, string, bool> _replace = replace ?? TryReplaceCopy;
+        private readonly System.Collections.Concurrent.BlockingCollection<Job> _queue = new(10_000);
         private readonly object _start = new();
         private Thread? _thread;
         private int _pending;
 
-        public void Enqueue(string file, string line)
+        public void Enqueue(string file, string line) => Add(new Job(file, line, false, null));
+
+        /// <summary>Datei ersetzen; <paramref name="done"/> sagt, ob es gelang (Thread der Warteschlange).</summary>
+        public void Replace(string file, string text, Action<bool> done) => Add(new Job(file, text, true, done));
+
+        private void Add(Job job)
         {
             lock (_start)
             {
@@ -504,7 +515,9 @@ public sealed class AuditLog
                 }
             }
             Interlocked.Increment(ref _pending);
-            if (!_queue.TryAdd((file, line))) Interlocked.Decrement(ref _pending);
+            if (_queue.TryAdd(job)) return;
+            Interlocked.Decrement(ref _pending);
+            job.Done?.Invoke(false);
         }
 
         public bool Flush(TimeSpan timeout)
@@ -520,15 +533,19 @@ public sealed class AuditLog
 
         private void Run()
         {
-            foreach (var (file, line) in _queue.GetConsumingEnumerable())
+            foreach (var job in _queue.GetConsumingEnumerable())
             {
-                try { TryAppendCopy(file, line); }
+                try
+                {
+                    bool ok = job.Replace ? _replace(job.File, job.Text) : _append(job.File, job.Text);
+                    job.Done?.Invoke(ok);
+                }
                 finally { Interlocked.Decrement(ref _pending); }
             }
         }
     }
 
-    private static void TryAppendCopy(string file, string line)
+    private static bool TryAppendCopy(string file, string line)
     {
         for (int i = 0; i < 3; i++)
         {
@@ -538,11 +555,23 @@ public sealed class AuditLog
                 using var fs = OpenAppendOnly(file);
                 fs.Write(Encoding.UTF8.GetBytes(OnOwnLine(file, line)));
                 fs.Flush(true);
-                return;
+                return true;
             }
             catch (IOException) { Thread.Sleep(50); }
-            catch { return; } // Netzkopie ist ein Zusatz
+            catch { return false; } // Netzkopie ist ein Zusatz
         }
+        return false;
+    }
+
+    private static bool TryReplaceCopy(string file, string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+            return true;
+        }
+        catch { return false; } // Netzkopie ist ein Zusatz
     }
 
     /// <summary>

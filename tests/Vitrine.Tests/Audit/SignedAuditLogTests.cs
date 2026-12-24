@@ -514,6 +514,67 @@ public sealed class SignedAuditLogTests : IDisposable
         Assert.Contains("VIT-0324", Verify(anchors: false).Message);
     }
 
+    private SignedAuditLog LogWithCopy(string share, Func<string, string, bool> replace) =>
+        new(() => new AuditSettings { Directory = _dir.Path, NetworkDirectory = share, EventLog = false }, _keys, _anchors, null, () => _now, Machine)
+        {
+            NetworkCopies = new AuditLog.NetworkCopyQueue(replace: replace),
+        };
+
+    [Fact]
+    public async Task Nicht_erreichbare_Freigabe_haelt_den_ersten_Eintrag_nicht_auf()
+    {
+        // Eine Freigabe, die nicht antwortet, hält jeden Zugriff rund 21 s auf – im Dienst stand damit der Start
+        var share = Path.Combine(_dir.Path, "share");
+        var keys = Path.Combine(share, $"{Machine}-audit-keys.json");
+        using var answers = new ManualResetEventSlim();
+        var log = LogWithCopy(share, (file, text) =>
+        {
+            answers.Wait();
+            Directory.CreateDirectory(share);
+            File.WriteAllText(file, text);
+            return true;
+        });
+        var first = Task.Run(() => W(log));
+        try
+        {
+            Assert.NotNull(await first.WaitAsync(TimeSpan.FromSeconds(20)));
+            Assert.False(File.Exists(keys));
+        }
+        finally { answers.Set(); }
+        Assert.True(log.NetworkCopies.Flush(TimeSpan.FromSeconds(20)));
+        Assert.Equal(File.ReadAllText(Path.Combine(_dir.Path, "audit-keys.json")), File.ReadAllText(keys));
+        // Auch die Zeilen sind da, die Kopie ist für sich prüfbar
+        var r = Verify(Path.Combine(share, $"{Machine}-audit-2026-10.jsonl"), anchors: false);
+        Assert.True(r.Ok, r.Message);
+    }
+
+    [Fact]
+    public void Schluesseldatei_der_Netzkopie_wird_nach_einem_Fehler_spaeter_erneut_geschrieben()
+    {
+        int tries = 0;
+        bool reachable = false;
+        var log = LogWithCopy(Path.Combine(_dir.Path, "share"), (_, _) => { tries++; return reachable; });
+        void WriteAndWait()
+        {
+            Assert.NotNull(W(log));
+            Assert.True(log.NetworkCopies.Flush(TimeSpan.FromSeconds(20)));
+        }
+        WriteAndWait();
+        WriteAndWait(); // nicht bei jedem Eintrag erneut
+        Assert.Equal(1, tries);
+        reachable = true;
+        _now += SignedAuditLog.NetKeysRetry;
+        WriteAndWait();
+        WriteAndWait(); // geschrieben: Ruhe
+        _now += SignedAuditLog.NetKeysRetry;
+        WriteAndWait();
+        Assert.Equal(2, tries);
+        // Neuer Schlüssel: Datei erneuern
+        Assert.NotNull(log.RotateKey("SYSTEM"));
+        Assert.True(log.NetworkCopies.Flush(TimeSpan.FromSeconds(20)));
+        Assert.Equal(3, tries);
+    }
+
     [Fact]
     public void Verknuepfung_statt_Datei_wird_nicht_beschrieben()
     {
