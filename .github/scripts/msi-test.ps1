@@ -43,7 +43,7 @@ param(
     [string] $LogDir = 'out/msi-logs',
     # Dateiversion der Exe im neuen Paket (z. B. 0.1.0.42); leer = nur prüfen, dass die Exe da ist
     [string] $ExpectedFileVersion,
-    # Gleiche MSI-Version, aber Exe mit höherer Dateiversion (1.0.0.0): Das Update muss sie trotzdem ersetzen
+    # Gleiche MSI-Version, aber Exe mit höherer Dateiversion ($higherVersion): Das Update muss sie trotzdem ersetzen
     [string] $HigherFileVersionMsi
 )
 $ErrorActionPreference = 'Stop'
@@ -57,6 +57,8 @@ $runKey      = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $eventSource = 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\ICT-Baden Vitrine'
 $dataDir     = Join-Path $env:ProgramData 'ICT-Baden\Vitrine'
 $shortcut    = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Vitrine.lnk'
+# Dateiversion der Exe in -HigherFileVersionMsi (build.yml, „MSI bauen“); bleibt über jeder eigenen Version
+$higherVersion = '99.0.0.0'
 $failures    = [System.Collections.Generic.List[string]]::new()
 
 New-Item -ItemType Directory -Force $LogDir | Out-Null
@@ -358,7 +360,10 @@ if ($PreviousMsi) {
 if ($HigherFileVersionMsi) {
     Report-Phase "$phases/$phases Update über eine Exe mit höherer Dateiversion"
     $null = Invoke-Msi 'highver-install' @('/i', "`"$HigherFileVersionMsi`"", 'SERVICE=0', 'AUTOSTART=0')
-    Check ((Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion -eq '1.0.0.0') 'Höhere Dateiversion installiert (1.0.0.0)'
+    $actual = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion
+    Check ($actual -eq $higherVersion) "Höhere Dateiversion installiert ($actual, erwartet $higherVersion)"
+    # Sonst prüfte dieser Abschnitt nichts: Bis 0.5.1 stand hier 1.0.0.0, ab 1.0.1 wäre das die ältere Exe
+    if ($ExpectedFileVersion) { Check ([version]$higherVersion -gt [version]$ExpectedFileVersion) "$higherVersion ist höher als die eigene Dateiversion $ExpectedFileVersion" }
     $null = Invoke-Msi 'highver-upgrade' @('/i', "`"$Msi`"")
     Check-Exe 'Update über höhere Dateiversion'
     Check (Wait-ServiceRunning) 'Update über höhere Dateiversion: Dienst läuft'

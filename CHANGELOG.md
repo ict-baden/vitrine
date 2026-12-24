@@ -4,6 +4,8 @@ Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://ke
 
 ## [Unveröffentlicht]
 
+**Auf 0.5.1 folgt 1.0.1, eine Version 1.0.0 gibt es bewusst nicht:** Die veröffentlichten MSIs bis 0.5.1 halten 1.0.0 für einen der alten internen Builds und würden es ohne Meldung durch sich selbst ersetzen; ab 1.0.1 melden sie, dass eine neuere Version installiert ist. Die Versionsnummer sagt nichts über den Teststand: Vitrine ist weiterhin nicht signiert und nicht auf echten Geräten durchgetestet ([Grenzen](docs/limitations.md)).
+
 ### Geändert
 - **Beispiel für „Nur ausgewählte Programme“:** Hilfetext in den Einstellungen (alle fünf Sprachen), Erklärtext der Richtlinie „Programme, die sichtbar bleiben“ (ADML, Englisch und Deutsch) und Dokumentation nennen als Beispiel `mes.exe` statt des Namens eines fremden Produkts. Am Verhalten ändert sich nichts; die beiden Bildschirmfotos der Einstellungsseite „Darstellung“ (`docs/assets/screenshots/settings-look-*.png`) zeigen den alten Text, bis sie neu erzeugt werden.
 - **Firmierung „ICT Baden GmbH“:** `LICENSE`, Info-Fenster („Ein Werkzeug von …“, Copyright), Versionsinfo der Programmdateien und Hersteller der MSI nennen „ICT Baden GmbH“ statt „ICT-Baden“ (`<Company>` in `Directory.Build.props`). Der Satz im Info-Fenster heißt „Diese Software sendet keine Daten an ICT Baden.“ (alle fünf Sprachen); README, [SUPPORT.md](SUPPORT.md) und der Fließtext der Dokumentation schreiben „ICT Baden“ ohne Bindestrich. **Technische Kennungen bleiben unverändert:** Dienst und Ereignisquelle „ICT-Baden Vitrine“, Ordner, Registry-Schlüssel, Pipes, Mutex. Die Bildschirmfotos des Info-Fensters (`docs/assets/screenshots/about-*.png`) zeigen den alten Text, bis sie neu erzeugt werden.

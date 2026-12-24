@@ -201,7 +201,7 @@ All switches, the screen saver mode and examples for scheduled tasks: **[Command
 
 ## Limits, honestly
 
-- **Not yet tested on real devices (0.5.1).** Vitrine is built and unit-tested in GitHub Actions, but has not yet been tested end to end on real devices – Entra ID with MFA, Windows Hello, Remote Desktop, multiple monitors and the MSI on a clean machine are still open. See the [checklist](docs/installation.md#tested-so-far--still-to-test-on-real-devices).
+- **Not yet tested on real devices (1.0.1).** Vitrine is built and unit-tested in GitHub Actions, but has not yet been tested end to end on real devices – Entra ID with MFA, Windows Hello, Remote Desktop, multiple monitors and the MSI on a clean machine are still open. See the [checklist](docs/installation.md#tested-so-far--still-to-test-on-real-devices).
 - **Ctrl + Alt + Del cannot be intercepted** by any application. Vitrine only hides Task Manager, Sign out, Change a password, the power button and *Lock* there (and switches off <kbd>Win</kbd>+<kbd>L</kbd> while locked); *Switch user* remains.
 - **Vitrine runs as a normal user process, supervised by a service.** Another process of the same user can end it; the service *ICT-Baden Vitrine* then disconnects the session if it was locked and starts Vitrine again. Without the service only the watchdog remains. Administrators can stop both.
 - **Transparent means visible.** Choose *Covered* for confidential content.

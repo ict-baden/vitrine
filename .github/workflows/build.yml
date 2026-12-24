@@ -366,7 +366,7 @@ jobs:
           # Dritter Build mit höherer Dateiversion der Exe (wie die alten 1.0.0.x-Builds oder ein späterer CI-Build), nur
           # für den Test „Update überschreibt auch eine neuere Exe“ – wird nicht veröffentlicht
           dotnet publish "src/$env:APP/$env:APP.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
-            -p:Version=${{ steps.version.outputs.version }} -p:FileVersion=1.0.0.0 -p:DebugType=none -o out/self-contained-highver
+            -p:Version=${{ steps.version.outputs.version }} -p:FileVersion=99.0.0.0 -p:DebugType=none -o out/self-contained-highver
           if ($LASTEXITCODE -ne 0) { throw "Publish (Update-Test, höhere Dateiversion) fehlgeschlagen ($LASTEXITCODE)" }
           dotnet build "installer/$env:APP.Installer.wixproj" -c Release "-p:PublishDir=$PWD/out/self-contained-highver/" -p:ProductVersion=${{ steps.version.outputs.msi }} `
             "-p:OutputPath=$PWD/out/msi-highver/" "-p:IntermediateOutputPath=$PWD/out/msi-highver-obj/"

@@ -29,7 +29,9 @@
     <!-- Ersetzt jede andere Version. Die Builds vor der Umstellung auf die Richtlinien hießen 1.0.0.x, die Zählung beginnt neu
          bei 0.1.0 (richtlinien/04) – ohne AllowDowngrades würde die neue MSI sie als „neuer“ ablehnen. Echte neuere Versionen
          (über dieser und nicht 1.0.0.x) erkennt NEWERVITRINE unten und blockt die Bedingung. CI-Builds unterscheiden sich nur
-         in der 4. Stelle, die Windows Installer ignoriert; sie ersetzen sich so gegenseitig. -->
+         in der 4. Stelle, die Windows Installer ignoriert; sie ersetzen sich so gegenseitig.
+         Ein Release 1.0.0 gibt es deshalb nicht: Die veröffentlichten MSIs bis 0.5.1 hielten es für einen der alten Builds und
+         ersetzten es ohne Meldung durch sich selbst. Ab 1.0.1 erkennen sie es als neuer. -->
     <MajorUpgrade AllowDowngrades="yes" />
     <!-- Dateien ersetzen, sobald ihre Version abweicht (d statt o), auch wenn die installierte neuer ist: Windows Installer
          entscheidet vor dem Entfernen der alten Version (RemoveExistingProducts) – mit „o“ kopierte er eine ältere Exe

@@ -14,8 +14,9 @@
     <StartupObject>Vitrine.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\vitrine.ico</ApplicationIcon>
-    <!-- 0.x: noch nicht in echter Umgebung getestet (richtlinien/04). CI-Builds hängen -ci.<Lauf> an. -->
-    <Version>0.5.1</Version>
+    <!-- Nach 0.5.1 kam 1.0.1; 1.0.0 nie verwenden (installer/Package.wxs). Den Teststand nennt docs/limitations.md, nicht die
+         Versionsnummer. CI-Builds hängen -ci.<Lauf> an. -->
+    <Version>1.0.1</Version>
     <Description>Transparent screen lock for Windows</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- DPI-Einstellungen stehen bewusst im Manifest (WPF), die WinForms-Warnung passt hier nicht -->

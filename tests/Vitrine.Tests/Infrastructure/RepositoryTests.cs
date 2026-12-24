@@ -68,12 +68,46 @@ public sealed class RepositoryTests
         Assert.True(hits.Count == 0, string.Join("\n", hits));
     }
 
+    private static Version ProductVersion() =>
+        Version.Parse(XDocument.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Vitrine.csproj")).Descendants("Version").Single().Value);
+
     [Fact]
-    public void Version_ist_0_x_solange_nicht_in_echter_Umgebung_getestet()
+    public void Version_1_0_0_wird_uebersprungen()
     {
-        var csproj = XDocument.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Vitrine.csproj"));
-        var version = csproj.Descendants("Version").Single().Value;
-        Assert.StartsWith("0.", version);
+        // Die veröffentlichten MSIs bis 0.5.1 halten 1.0.0 für einen alten internen Build und ersetzten es ohne Meldung durch
+        // sich selbst; erst ab 1.0.1 melden sie „neuere Version installiert“ (installer/Package.wxs, NEWERVITRINE)
+        Assert.NotEqual(new Version(1, 0, 0), ProductVersion());
+    }
+
+    [Fact]
+    public void Fehlender_Geraetetest_steht_ueberall_mit_derselben_Version()
+    {
+        // Die Versionsnummer allein sagt nichts über den Teststand: Solange limitations.md ihn als offen nennt, muss er auch
+        // dort stehen, wo man zuerst hinschaut – mit derselben Version, damit beim Anheben keine Stelle zurückbleibt
+        string Read(string file) => File.ReadAllText(Path.Combine(RepoPaths.Root, file));
+        var status = Regex.Match(Read("docs/limitations.md"), @"Version (?<v>\d+\.\d+\.\d+) is \*\*not tested on real devices\*\*");
+        if (!status.Success) return;
+        var version = status.Groups["v"].Value;
+        Assert.True(Version.Parse(version) <= ProductVersion(), $"docs/limitations.md nennt {version}");
+        foreach (var (file, text) in new[]
+                 {
+                     ("README.md", $"**Not yet tested on real devices ({version}).**"),
+                     ("docs/installation.md", $"**Not code-signed yet, not yet tested on real devices.** Vitrine {version} "),
+                     ("docs/gxp.md", $"Version {version} has not yet been tested on real devices"),
+                     ("docs/entra-id.md", $"version {version} has not been tested end to end with real tenants"),
+                 })
+            Assert.True(Read(file).Contains(text, StringComparison.Ordinal), $"{file}: „{text}“ fehlt");
+    }
+
+    [Fact]
+    public void Pruef_MSI_mit_hoeherer_Dateiversion_liegt_ueber_der_eigenen_Version()
+    {
+        // msi-test.ps1 prüft mit ihr, dass ein Update auch eine neuere Exe ersetzt. Mit 1.0.0.0 wäre sie ab 1.0.1 die ältere,
+        // der Test bliebe grün und prüfte nichts mehr.
+        var workflow = File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/workflows/build.yml"));
+        var higher = Regex.Match(workflow, @"-p:FileVersion=(?<v>\d+\.\d+\.\d+\.\d+) [^\n]*-o out/self-contained-highver").Groups["v"].Value;
+        Assert.True(Version.Parse(higher).Major > ProductVersion().Major, $"FileVersion {higher} der Prüf-MSI, eigene Version {ProductVersion()}");
+        Assert.Contains($"$higherVersion = '{higher}'", File.ReadAllText(Path.Combine(RepoPaths.Root, ".github/scripts/msi-test.ps1")));
     }
 
     [Fact]
