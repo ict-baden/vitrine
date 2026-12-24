@@ -336,7 +336,7 @@ public sealed class AuditLog
                 var body = JsonSerializer.Serialize(entry, Opts);
                 entry.Hash = HashOf(body);
                 var line = WithHash(body, entry.Hash) + "\n";
-                fs.Write(Encoding.UTF8.GetBytes(line));
+                fs.Write(Encoding.UTF8.GetBytes(OnOwnLine(file, line)));
                 fs.Flush(true);
 
                 if (!string.IsNullOrWhiteSpace(_settings.NetworkDirectory))
@@ -408,6 +408,24 @@ public sealed class AuditLog
         return null; // Zeile länger als 4 MB: neue Kette
     }
 
+    /// <summary>
+    /// Fehlt der Datei das Zeilenende (Stromausfall mitten im Schreiben, von Hand gespeichert), beginnt der neue Eintrag auf
+    /// einer eigenen Zeile – sonst verschwände er in der abgerissenen. Die bleibt stehen und fällt beim Prüfen auf. Im selben
+    /// Schreibvorgang voranstellen, während die Datei zum Anhängen offen ist.
+    /// </summary>
+    internal static string OnOwnLine(string file, string line)
+    {
+        try
+        {
+            using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            if (fs.Length == 0) return line;
+            fs.Seek(-1, SeekOrigin.End);
+            return fs.ReadByte() == '\n' ? line : "\n" + line;
+        }
+        // Auf einer Freigabe, die nur Anhängen erlaubt, nicht lesbar: schreiben wie bisher
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return line; }
+    }
+
     internal static readonly NetworkCopyQueue NetworkCopies = new();
 
     /// <summary>Wartet, bis die Netzkopie alle Einträge geschrieben hat (beim Beenden, in Tests). false nach Ablauf der Zeit.</summary>
@@ -467,7 +485,7 @@ public sealed class AuditLog
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 using var fs = OpenAppendOnly(file);
-                fs.Write(Encoding.UTF8.GetBytes(line));
+                fs.Write(Encoding.UTF8.GetBytes(OnOwnLine(file, line)));
                 fs.Flush(true);
                 return;
             }

@@ -355,6 +355,26 @@ public sealed class SignedAuditLogTests : IDisposable
     }
 
     [Fact]
+    public void Nach_einer_abgerissenen_Zeile_sind_Hinweis_und_Eintrag_lesbar()
+    {
+        // Stromausfall mitten im Schreiben: Vorher standen der erklärende Eintrag und der nächste in der kaputten Zeile
+        var log = Log();
+        for (int i = 0; i < 3; i++) W(log);
+        var text = File.ReadAllText(October);
+        File.WriteAllText(October, text[..^60]);
+        W(log, AuditEventType.Unlocked);
+        var lines = File.ReadAllLines(October);
+        Assert.Equal(6, lines.Length);
+        Assert.Null(AuditLog.Parse(lines[3]));
+        var problem = AuditLog.Parse(lines[4])!;
+        Assert.StartsWith("VIT-0316", problem.Detail);
+        Assert.Contains("an unreadable line", problem.Detail);
+        Assert.Equal(AuditEventType.Unlocked, AuditLog.Parse(lines[5])!.Event);
+        // Die kaputte Zeile bleibt beim Prüfen sichtbar
+        Assert.Contains("VIT-0020", Verify().Message);
+    }
+
+    [Fact]
     public void Abgestuerzt_zwischen_Zeile_und_Anker_setzt_an_der_Zeile_fort()
     {
         var log = Log();

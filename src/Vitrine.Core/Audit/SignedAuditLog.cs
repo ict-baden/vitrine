@@ -166,7 +166,7 @@ public sealed class SignedAuditLog
             if (tail is not null && tail.V == AuditFormat.Signed && IsOwnLine(tailLine!) &&
                 (tail.Seq > anchor.Seq || (tail.Seq == anchor.Seq && tail.Hash == anchor.Hash)))
                 return (file, tail.Hash, tail.Seq, pending);
-            var found = tail is null ? "no entries" : $"sequence {tail.Seq}, format {tail.V ?? 1}";
+            var found = tail is not null ? $"sequence {tail.Seq}, format {tail.V ?? 1}" : tailLine is null ? "no entries" : "an unreadable line";
             pending.Add(Problem($"{Path.GetFileName(file)} ends with {found}, the service wrote up to sequence {anchor.Seq} – continuing from there"));
             return (file, anchor.Hash, anchor.Seq, pending);
         }
@@ -240,7 +240,6 @@ public sealed class SignedAuditLog
             Key = signer.PublicKey.Id,
         };
         var (line, entry) = AuditFormat.SignLine(draft, signer);
-        var bytes = Encoding.UTF8.GetBytes(line + "\n");
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -248,7 +247,7 @@ public sealed class SignedAuditLog
                 // Nur der Dienst schreibt; ohne Schreibfreigabe, damit eine noch laufende ältere App nicht dazwischen schreibt
                 RefuseReparsePoint(file);
                 using var fs = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.Read);
-                fs.Write(bytes);
+                fs.Write(Encoding.UTF8.GetBytes(AuditLog.OnOwnLine(file, line + "\n")));
                 fs.Flush(true);
                 break;
             }

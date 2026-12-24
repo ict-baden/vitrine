@@ -278,6 +278,51 @@ public sealed class AuditLogTests : IDisposable
     }
 
     [Fact]
+    public void Nach_einer_abgerissenen_Zeile_steht_der_naechste_Eintrag_fuer_sich()
+    {
+        // Stromausfall mitten im Schreiben: Der letzten Zeile fehlen das Ende und der Zeilenumbruch
+        using var _ = new UiCulture("en");
+        Log().Write(AuditEventType.Locked);
+        Log().Write(AuditEventType.Unlocked, "LAB\\operator", "windows");
+        var text = System.IO.File.ReadAllText(File);
+        System.IO.File.WriteAllText(File, text[..^40]);
+        Log().Write(AuditEventType.SignatureGranted, "LAB\\operator", "windows", "Batch 42");
+        var lines = System.IO.File.ReadAllLines(File);
+        Assert.Equal(3, lines.Length);
+        Assert.Null(AuditLog.Parse(lines[1]));
+        Assert.Equal(AuditEventType.SignatureGranted, AuditLog.Parse(lines[2])?.Event);
+        // Die kaputte Zeile bleibt sichtbar
+        var (ok, msg) = AuditLog.Verify(File);
+        Assert.False(ok);
+        Assert.Contains("VIT-0020", msg);
+    }
+
+    [Fact]
+    public void Letzte_Zeile_ohne_Zeilenende_wird_ohne_Bruch_fortgesetzt()
+    {
+        Log().Write(AuditEventType.Locked);
+        System.IO.File.WriteAllText(File, System.IO.File.ReadAllText(File).TrimEnd('\n'));
+        Assert.Equal(2, Log().Write(AuditEventType.Unlocked).Seq);
+        Assert.Equal(2, System.IO.File.ReadAllLines(File).Length);
+        Assert.True(AuditLog.Verify(File).ok);
+    }
+
+    [Fact]
+    public void Auch_die_Netzkopie_haengt_nicht_an_eine_abgerissene_Zeile_an()
+    {
+        var share = Path.Combine(_dir.Path, "share");
+        Directory.CreateDirectory(share);
+        var copy = Path.Combine(share, $"{Environment.MachineName}-audit-2026-10.jsonl");
+        System.IO.File.WriteAllText(copy, "{\"V\":2,\"Seq\":");
+        var log = new AuditLog(new AuditSettings { Directory = _dir.Path, NetworkDirectory = share, EventLog = false }, "LAB\\operator", null, () => _now);
+        log.Write(AuditEventType.Locked);
+        Assert.True(AuditLog.FlushNetworkCopies(TimeSpan.FromSeconds(10)));
+        var lines = System.IO.File.ReadAllLines(copy);
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(System.IO.File.ReadAllLines(File)[0], lines[1]);
+    }
+
+    [Fact]
     public void Neuer_Monat_neue_Datei_mit_neuer_Kette()
     {
         var log = Log();

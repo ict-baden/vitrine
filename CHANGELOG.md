@@ -21,6 +21,7 @@ Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://ke
 
 ### Behoben
 - **`deploy\install.ps1` installiert wieder:** Das Skript aus dem ZIP brach bei jeder Installation mit „Vitrine.exe not found in ICT-Baden Vitrine“ ab, auch in 0.5.1 und mit richtigem `-Source` – PowerShell unterscheidet bei Variablen keine Groß- und Kleinschreibung, der Name der Ereignisquelle überschrieb den Parameter. `-Uninstall` war nicht betroffen. Beim Installieren über eine vorhandene Version wartet das Skript jetzt, bis der alte Dienst und die Vitrine-Prozesse wirklich weg sind, und versucht das Kopieren bis zu zehnmal, wenn eine Datei noch gesperrt ist. Bleiben beim Entfernen Dateien zurück, sagt es das als Warnung. Die CI installiert, aktualisiert und entfernt Vitrine vor jedem Release auch mit diesem Skript.
+- **Protokoll nach einem Stromausfall:** Riss die letzte Zeile mitten im Schreiben ab, hing Vitrine den nächsten Eintrag an diese Zeile an – beide waren unlesbar, beim Dienst auch der Eintrag VIT-0316, der den Bruch erklärt. Fehlt der Datei das Zeilenende, beginnt der nächste Eintrag jetzt auf einer eigenen Zeile (Format 2 und 3, auch in der Netzkopie). Die abgerissene Zeile bleibt stehen, die Prüfung meldet sie weiter als VIT-0020.
 
 ## [0.5.1] – 2026-11-12
 
