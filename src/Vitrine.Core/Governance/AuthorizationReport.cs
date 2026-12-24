@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 using System.Globalization;
-using System.Net;
 using System.Text;
 using Vitrine.Core.Auth;
 using Vitrine.Core.Config;
@@ -216,29 +215,14 @@ public sealed class AuthorizationReport
         return $"{name} [{kind}]: {members}";
     }
 
-    private string Time => GeneratedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture) + " (" +
-                           GeneratedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC)";
-
     public string ToHtml()
     {
-        static string H(string s) => WebUtility.HtmlEncode(s);
+        static string H(string s) => ReportHtml.H(s);
         var sb = new StringBuilder();
-        var lang = CultureInfo.CurrentUICulture.Name;
-        sb.Append("<!DOCTYPE html>\n<html lang=\"").Append(H(lang.Length == 0 ? "en" : lang)).Append("\">\n<head>\n<meta charset=\"utf-8\">\n<title>")
-          .Append(H(CoreText.F("Report_Title", Machine))).Append("</title>\n<style>\n")
-          .Append("body{font-family:'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#1b1b1b;margin:2em;max-width:60em}")
-          .Append("h1{font-size:16pt;margin-bottom:.2em}h2{font-size:12.5pt;margin-top:1.6em;border-bottom:1px solid #999}")
-          .Append("table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}")
-          .Append("th{background:#eee}td.src{white-space:nowrap;color:#555}ul{margin:.2em 0 0 1.2em;padding:0}code{font-size:9.5pt}")
-          .Append(".meta td{border:none;padding:1px 12px 1px 0}.sign td{height:3em;vertical-align:bottom}")
-          .Append("@media print{body{margin:0}}\n</style>\n</head>\n<body>\n");
-        sb.Append("<h1>").Append(H(CoreText.F("Report_Title", Machine))).Append("</h1>\n<table class=\"meta\">\n");
-        void Meta(string k, string v) => sb.Append("<tr><td>").Append(H(k)).Append("</td><td>").Append(H(v)).Append("</td></tr>\n");
-        Meta(CoreText.T("Report_Machine"), Machine);
-        Meta(CoreText.T("Report_GeneratedAt"), Time);
-        Meta(CoreText.T("Report_GeneratedBy"), GeneratedBy);
-        Meta(CoreText.T("Report_Version"), Version);
-        sb.Append("</table>\n<p>").Append(H(CoreText.T("Report_Intro"))).Append("</p>\n");
+        ReportHtml.Begin(sb, CoreText.F("Report_Title", Machine));
+        ReportHtml.Meta(sb, (CoreText.T("Report_Machine"), Machine), (CoreText.T("Report_GeneratedAt"), ReportHtml.Time(GeneratedAt)),
+            (CoreText.T("Report_GeneratedBy"), GeneratedBy), (CoreText.T("Report_Version"), Version));
+        sb.Append("<p>").Append(H(CoreText.T("Report_Intro"))).Append("</p>\n");
 
         foreach (var section in Sections)
         {
@@ -260,13 +244,7 @@ public sealed class AuthorizationReport
             sb.Append("</table>\n");
         }
 
-        sb.Append("<h2>").Append(H(CoreText.T("Report_Approval"))).Append("</h2>\n<p>").Append(H(CoreText.T("Report_ApprovalText")))
-          .Append("</p>\n<table class=\"sign\">\n<tr><th>").Append(H(CoreText.T("Report_Role"))).Append("</th><th>")
-          .Append(H(CoreText.T("Report_SignName"))).Append("</th><th>").Append(H(CoreText.T("Report_SignDate"))).Append("</th><th>")
-          .Append(H(CoreText.T("Report_Signature"))).Append("</th></tr>\n");
-        foreach (var role in new[] { "Report_SignPreparedBy", "Report_SignReviewedBy", "Report_SignApprovedBy" })
-            sb.Append("<tr><td>").Append(H(CoreText.T(role))).Append("</td><td></td><td></td><td></td></tr>\n");
-        sb.Append("</table>\n</body>\n</html>\n");
+        ReportHtml.End(sb, CoreText.T("Report_ApprovalText"));
         return sb.ToString();
     }
 
@@ -274,11 +252,11 @@ public sealed class AuthorizationReport
     public string ToCsv()
     {
         var sb = new StringBuilder();
-        void Line(params string[] cells) => sb.Append(string.Join(",", cells.Select(Cell))).Append("\r\n");
+        void Line(params string[] cells) => ReportHtml.Line(sb, cells);
         Line(CoreText.T("Report_ColSection"), CoreText.T("Report_ColSetting"), CoreText.T("Report_ColLabel"), CoreText.T("Report_ColValue"),
             CoreText.T("Report_ColSource"), CoreText.T("Report_ColGroup"), CoreText.T("Report_ColMembers"));
         Line(CoreText.T("Report_Machine"), "", "", Machine, "", "", "");
-        Line(CoreText.T("Report_GeneratedAt"), "", "", GeneratedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC", "", "", "");
+        Line(CoreText.T("Report_GeneratedAt"), "", "", ReportHtml.Utc(GeneratedAt) + " UTC", "", "", "");
         Line(CoreText.T("Report_GeneratedBy"), "", "", GeneratedBy, "", "", "");
         foreach (var s in Sections)
             foreach (var r in s.Rows)
@@ -290,12 +268,5 @@ public sealed class AuthorizationReport
                         : string.Join("; ", g.Members));
             }
         return sb.ToString();
-    }
-
-    /// <summary>Zelle nach RFC 4180; führende =, +, -, @ entschärft (keine Formeln beim Öffnen in Tabellenprogrammen).</summary>
-    internal static string Cell(string s)
-    {
-        if (s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r') s = "'" + s;
-        return s.IndexOfAny([',', '"', '\r', '\n', ';']) >= 0 ? "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : s;
     }
 }

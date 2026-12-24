@@ -117,10 +117,10 @@ public sealed class AuthorizationReportTests
         var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Section,Setting,Description,Value,Source,Group,Members", lines[0]);
         Assert.Contains(lines, l => l.StartsWith("Who may unlock,Unlock.AllowedGroups,", StringComparison.Ordinal) && l.Contains("CONTOSO\\supervisor"));
-        Assert.Equal("\"a,b\"", AuthorizationReport.Cell("a,b"));
-        Assert.Equal("\"x \"\"y\"\"\"", AuthorizationReport.Cell("x \"y\""));
-        Assert.Equal("'=1+1", AuthorizationReport.Cell("=1+1"));
-        Assert.Equal("'@x", AuthorizationReport.Cell("@x"));
+        Assert.Equal("\"a,b\"", ReportHtml.Cell("a,b"));
+        Assert.Equal("\"x \"\"y\"\"\"", ReportHtml.Cell("x \"y\""));
+        Assert.Equal("'=1+1", ReportHtml.Cell("=1+1"));
+        Assert.Equal("'@x", ReportHtml.Cell("@x"));
     }
 
     [Theory]
