@@ -212,7 +212,7 @@ Without the service (single exe, `SERVICE=0`, or the service stopped) Vitrine la
 | Topic | What applies |
 |---|---|
 | **Transparent** | also means visible. Use *Covered* for confidential content. |
-| **Same-user processes** | Any program running as the session user (started before the lock) can end Vitrine (with the service: the session is then disconnected), send input to other windows with `SendInput`, use the local interface and read the device configuration. Vitrine protects against people at the keyboard, not against malware in the session. |
+| **Same-user processes** | Any program running as the session user (started before the lock) can end Vitrine (with the service: the session is then disconnected), send input to other windows with `SendInput`, use the local interface and read the device configuration. It can also run its own code inside a `Vitrine.exe` it starts itself: Vitrine ignores `DOTNET_STARTUP_HOOKS` (since 1.0.1), but .NET still loads a profiler named in the environment variables `CORECLR_ENABLE_PROFILING`, `CORECLR_PROFILER` and `CORECLR_PROFILER_PATH`. Vitrine protects against people at the keyboard, not against malware in the session. |
 | **Remote Desktop** | Instance, mutex and named pipe are per Windows session, so Vitrine also blocks input in an RDP session. With the service, a sign-in, console connect or remote connect starts Vitrine in that session; Vitrine itself has no RDP-specific code. Untested ([test list](installation.md)). |
 | **Touch and pen** | not tested; touch input is translated into mouse messages by Windows, pen input may take other paths. |
 | **Windows Hello** | confirms only the signed-in person. Other people sign in with Entra ID or a password. |

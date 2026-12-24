@@ -18,6 +18,14 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Vitrine_laedt_keine_Startup_Hooks()
+    {
+        // Prüfung vom 2026-12-23: DOTNET_STARTUP_HOOKS lud eine beliebige DLL in die echte Vitrine.exe
+        var project = XDocument.Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Vitrine.csproj"));
+        Assert.Equal("false", project.Descendants("StartupHookSupport").Single().Value);
+    }
+
+    [Fact]
     public void Firmierung_steht_an_einer_Stelle_und_LICENSE_stimmt_ueberein()
     {
         var props = XDocument.Load(Path.Combine(RepoPaths.Root, "Directory.Build.props"));

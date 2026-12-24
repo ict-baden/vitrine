@@ -19,6 +19,9 @@
     <Version>1.0.1</Version>
     <Description>Transparent screen lock for Windows</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- DOTNET_STARTUP_HOOKS lädt sonst fremden Code in die echte Vitrine.exe, noch vor Main; der Dienst erkennt die App am
+         Pfad ihrer Exe. Nur Härtung: Programme desselben Benutzers bleiben außerhalb des Schutzes (docs/limitations.md). -->
+    <StartupHookSupport>false</StartupHookSupport>
     <!-- DPI-Einstellungen stehen bewusst im Manifest (WPF), die WinForms-Warnung passt hier nicht -->
     <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
   </PropertyGroup>
