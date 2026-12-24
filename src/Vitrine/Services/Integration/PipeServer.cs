@@ -4,7 +4,6 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Threading;
 using Vitrine.Core.About;
@@ -39,7 +38,7 @@ public sealed class PipeServer : IDisposable
     private readonly Action _openSettings;
     private readonly CancellationTokenSource _cts = new();
     private readonly string _name;
-    private readonly List<StreamWriter> _subscribers = new();
+    private readonly EventStream _events = new();
 
     /// <summary>Ein anderer Prozess hatte den Pipe-Namen schon belegt; Vitrine bedient die Schnittstelle dann nicht.</summary>
     public bool NameTaken { get; private set; }
@@ -52,7 +51,7 @@ public sealed class PipeServer : IDisposable
         _openSettings = openSettings;
         _name = AppPaths.PipeName(sessionId);
 
-        _lock.Audited += Broadcast;
+        _lock.Audited += _events.Broadcast;
 
         // Die erste Instanz vor allen Annahme-Schleifen und mit FirstPipeInstance: Hat ein anderer Prozess (auch eines
         // anderen Benutzers) den Namen vorher belegt, scheitert das – sonst würden Fachanwendungen mit dem fremden Prozess
@@ -169,11 +168,10 @@ public sealed class PipeServer : IDisposable
                         await Reply(writer, answer);
                         break;
                     case "subscribe" when api:
-                        lock (_subscribers) _subscribers.Add(writer);
-                        await Reply(writer, new JsonObject { ["ok"] = true, ["subscribed"] = true });
-                        // Verbindung offen halten, bis der Client trennt
-                        while (pipe.IsConnected && !_cts.IsCancellationRequested) await Task.Delay(1000, _cts.Token);
-                        break;
+                        // Ab hier schreibt nur noch der Ereignisstrom in diese Verbindung, auch die Bestätigung. Sie endet, wenn
+                        // der Client trennt oder nicht mehr liest.
+                        await _events.ServeAsync(pipe, new JsonObject { ["ok"] = true, ["subscribed"] = true }.ToJsonString(), _cts.Token);
+                        return;
                     default:
                         await Reply(writer, PipeProtocol.Error(ErrorCodes.PipeDisabled, "Interface is disabled"));
                         break;
@@ -181,10 +179,6 @@ public sealed class PipeServer : IDisposable
             }
         }
         catch { }
-        finally
-        {
-            lock (_subscribers) _subscribers.Remove(writer);
-        }
     }
 
     private JsonObject Status() => new()
@@ -197,34 +191,7 @@ public sealed class PipeServer : IDisposable
         ["sessionUser"] = Environment.UserDomainName + "\\" + Environment.UserName,
     };
 
-    private static async Task Reply(StreamWriter w, JsonObject o)
-    {
-        // Antworten und Ereignisse (Broadcast) dürfen sich nicht mischen
-        var text = o.ToJsonString();
-        await Task.Run(() => { lock (w) w.WriteLine(text); });
-    }
-
-    private void Broadcast(AuditEntry e)
-    {
-        StreamWriter[] subs;
-        lock (_subscribers) subs = _subscribers.ToArray();
-        if (subs.Length == 0) return;
-        var json = JsonSerializer.Serialize(new
-        {
-            @event = e.Event.ToString(),
-            time = e.Time,
-            actor = e.Actor,
-            method = e.Method,
-            detail = e.Detail,
-            seq = e.Seq,
-            hash = e.Hash,
-        });
-        foreach (var w in subs)
-        {
-            try { lock (w) w.WriteLine(json); }
-            catch { lock (_subscribers) _subscribers.Remove(w); }
-        }
-    }
+    private static Task Reply(StreamWriter w, JsonObject o) => w.WriteLineAsync(o.ToJsonString());
 
     /// <summary>Schickt einen Befehl an eine bereits laufende Instanz. true = angekommen.</summary>
     public static bool TrySend(int sessionId, string cmd)
@@ -263,7 +230,8 @@ public sealed class PipeServer : IDisposable
 
     public void Dispose()
     {
-        _lock.Audited -= Broadcast;
+        _lock.Audited -= _events.Broadcast;
+        _events.Flush(TimeSpan.FromMilliseconds(500));
         _cts.Cancel();
     }
 }

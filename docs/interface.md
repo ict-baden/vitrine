@@ -209,6 +209,11 @@ After the confirmation, every audit entry written by the lock logic follows as o
 without `Data`), until the client disconnects. After `subscribe`, Vitrine reads no further requests on that connection –
 open a second connection for commands.
 
+**Read continuously.** Vitrine never waits for a subscriber. If a client does not read, up to 256 events wait for it;
+with the next one, Vitrine closes the connection. The client then reads what is still in the pipe and the end of the
+stream; it can subscribe again, and a gap in `seq` shows that it missed entries (they are in the
+[audit log](audit-log.md)).
+
 | Sent | Not sent |
 |---|---|
 | `Locked` (only with `Audit.LogLockState`), `PromptShown`, `Unlocked`, `UnlockFailed`, `UnlockDenied`, `FailureActionTriggered`, `SignatureGranted`, `SignatureFailed`, `ConfigChanged` (settings saved, administrator approvals), `Error` entries of the lock logic | `AppStarted`, `AppStopped`, unexpected errors (VIT-0010) |
