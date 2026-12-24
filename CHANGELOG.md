@@ -2,9 +2,18 @@
 
 Alle wichtigen Änderungen an Vitrine. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Nummern wie #16 in den Einträgen bis 0.3.0 stammen aus dem Repo vor der Veröffentlichung und haben mit den Issues und Pull Requests hier nichts zu tun.
 
-## [Unveröffentlicht]
+## [1.0.1] – 2026-12-24
+
+Geänderte Richtlinien gelten ohne Neustart, auch während der Sperre. Prüfer bekommen einen Protokollbericht für einen beliebigen Zeitraum. Der Dienst schränkt den Strg+Alt+Entf-Bildschirm jetzt auch bei normalen Benutzern ein, und `deploy\install.ps1` installiert wieder. Dazu .NET 10.0.16, das eine Sicherheitslücke behebt.
 
 **Auf 0.5.1 folgt 1.0.1, eine Version 1.0.0 gibt es bewusst nicht:** Die veröffentlichten MSIs bis 0.5.1 halten 1.0.0 für einen der alten internen Builds und würden es ohne Meldung durch sich selbst ersetzen; ab 1.0.1 melden sie, dass eine neuere Version installiert ist. Die Versionsnummer sagt nichts über den Teststand: Vitrine ist weiterhin nicht signiert und nicht auf echten Geräten durchgetestet ([Grenzen](docs/limitations.md)).
+
+### Wichtig beim Update
+- **Strg+Alt+Entf und Win+L:** Mit Dienst fehlen während der Sperre jetzt auch bei Benutzern ohne Adminrechte Task-Manager, Abmelden, Kennwort ändern, Ein/Aus und Sperren, und Win+L tut nichts. So war es immer gedacht, bis 0.5.1 wirkte es dort aber nicht. Abschalten: `Security.RestrictCtrlAltDel`. Solange der Dienst Win+L abschaltet, trennen Vitrines Rückfälle die Sitzung, statt Windows zu sperren.
+- **Richtlinien wirken früher:** Eine geänderte Richtlinie erreicht eine laufende Vitrine nach spätestens etwa 70 Sekunden, auch eine gesperrte. Bisher galt sie erst beim nächsten Start.
+- **Auswertungen des Protokolls:** `ConfigChanged` gibt es jetzt auch als „Configuration reloaded“ ohne Person. Laufen mehrere Sitzungen, steht eine gespeicherte Änderung in der einen als „Settings saved“ und in den anderen als „Configuration reloaded“. Neu ist das Ereignis `AuditDirectoryChanged` (1032). Dateien mit ihm können frühere Versionen nicht prüfen.
+- **Aufrufe in Skripten prüfen:** Ein unbekannter Schalter oder ein fehlender Wert endet mit Exitcode 3, bisher startete Vitrine einfach.
+- **Wer das ZIP einsetzt,** bringt die .NET 10 Desktop Runtime auf dem Gerät auf mindestens 10.0.16.
 
 ### Neu
 - **Geänderte Richtlinien gelten ohne Neustart:** Vitrine sieht jede Minute nach und übernimmt geänderte Richtlinien, eine geänderte Gerätekonfiguration und eine erlaubte Benutzerdatei spätestens nach etwa 70 Sekunden, auch während der Sperre. Bisher erreichte eine neue Gruppenrichtlinie eine laufende Vitrine nicht, und wer sich mit einer Richtlinie ausgesperrt hatte, dem half aus der Ferne nur ein Neustart. Was sich nicht lesen lässt, zählt als unverändert; halb geschriebene Richtlinien wartet Vitrine ab. Jede wirksame Änderung steht als `ConfigChanged` „Configuration reloaded: … change(s)“ mit alten und neuen Werten im Protokoll, ohne Person. Offene Einstellungen zeigen den neuen Stand und behalten ungespeicherte Änderungen; ihr Speichern nimmt fremde Änderungen nicht mehr zurück. Erst beim nächsten Start zählen `Lock.LockOnStartup`, Plugins und ohne Dienst `Security.Watchdog`, `Fido.Store` nach einem Neustart des Dienstes ([Einstellungen](docs/settings.md#layers-and-precedence)).
