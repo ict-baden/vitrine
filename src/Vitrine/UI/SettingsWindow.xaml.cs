@@ -218,9 +218,9 @@ public partial class SettingsWindow : Window, IThemedWindow
     /// <summary>Person für den Protokolleintrag: wer die Einstellungen geöffnet hat, sonst der Benutzer der Sitzung.</summary>
     private string OperatorName => _operator?.UserName ?? _session.UserName;
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (_access != SettingsAccess.Full) return;
+        if (_access != SettingsAccess.Full || _saving) return;
         if (!ApplyUiOnlyFields()) return;
         // Regeln, nach denen niemand mehr entsperren kann (VIT-0018): nicht ohne Rückfrage
         var effective = _store.WithPolicies(_edit);
@@ -236,52 +236,69 @@ public partial class SettingsWindow : Window, IThemedWindow
             reason = ReasonDialog.Ask(this, Reasons.EffectiveMinLength(_store.Current.Security.ReasonMinLength), changes);
             if (reason is null) return;
         }
+        // Wer jetzt speichert; bis zur UAC-Bestätigung kann gesperrt und von jemand anderem entsperrt werden
+        var by = _operator;
         try
         {
             _store.Save(_edit);
-            AfterSave(changes, reason);
+            AfterSave(changes, reason, by);
+            return;
         }
-        // Kein Schreibrecht – oder Besitzer/Rechte lassen sich ohne Adminrechte nicht setzen (Ordner, die ein Benutzer
-        // angelegt hatte): dann mit Adminrechten übernehmen
+        // Kein Schreibrecht (Normalfall: Benutzer dürfen %ProgramData%\ICT-Baden\Vitrine nicht beschreiben) – oder Besitzer/Rechte
+        // lassen sich ohne Adminrechte nicht setzen (Ordner, die ein Benutzer angelegt hatte): unten mit Adminrechten übernehmen
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException
                                        or System.Security.Principal.IdentityNotMappedException)
         {
-            // Normale Benutzer dürfen %ProgramData%\ICT-Baden\Vitrine nicht beschreiben → mit Adminrechten übernehmen
-            var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"vitrine-{Guid.NewGuid():N}.json");
-            var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(_edit, ConfigStore.Json));
-            File.WriteAllBytes(tmp, bytes);
-            // Prüfsumme bindet den Prozess mit Adminrechten an genau diesen Inhalt (Austausch der Temp-Datei nach UAC)
-            var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-            try
-            {
-                var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--apply-config \"{tmp}\" --sha256 {sha}")
-                { UseShellExecute = true, Verb = "runas" });
-                p?.WaitForExit();
-                _store.Load();
-                // Der Prozess mit Adminrechten meldet Fehler selbst (Meldungsfenster); hier nicht „Gespeichert“ anzeigen
-                if (p is null || p.ExitCode != 0) ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, $"exit {p?.ExitCode}"), warn: true);
-                else AfterSave(changes, reason);
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveNeedsAdmin), warn: true);
-            }
-            finally { try { File.Delete(tmp); } catch { } }
         }
         catch (Exception ex)
+        {
+            ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, ex.Message), warn: true);
+            return;
+        }
+
+        try
+        {
+            var exit = await ElevatedSave.RunAsync(System.Text.Encoding.UTF8.GetBytes(Serialize(_edit)), ElevatedSave.Apply, SetSaving);
+            _store.Load();
+            // Der Prozess mit Adminrechten meldet Fehler selbst (Meldungsfenster); hier nicht „Gespeichert“ anzeigen
+            if (exit != 0) ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, $"exit {exit}"), warn: true);
+            else AfterSave(changes, reason, by);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveNeedsAdmin), warn: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             ShowFooter("\uE7BA", Loc.Error(ErrorCodes.SaveFailed, ex.Message), warn: true);
         }
     }
 
-    private void AfterSave(IReadOnlyList<ConfigChange> changes, string? reason)
+    private bool _saving;
+
+    /// <summary>
+    /// Speichern mit Adminrechten läuft: Felder, Speichern und Verwerfen sind so lange gesperrt, sonst stünde danach etwas
+    /// anderes im Fenster als in der Datei.
+    /// </summary>
+    private void SetSaving(bool on)
     {
-        _lock.Log(AuditEventType.ConfigChanged, OperatorName, _operator?.Details.GetValueOrDefault("method"), ConfigDiff.Summary(changes),
+        _saving = on;
+        Scroller.IsEnabled = DiscardButton.IsEnabled = SaveButton.IsEnabled = !on;
+        if (on) ShowFooter("\uE7EF", Loc.T("Footer_WaitingForAdmin"));
+    }
+
+    /// <param name="by">Wer gespeichert hat (null = Benutzer der Sitzung). Der Eintrag entsteht auch, wenn das Fenster inzwischen zu ist.</param>
+    private void AfterSave(IReadOnlyList<ConfigChange> changes, string? reason, AuthOutcome? by)
+    {
+        _lock.Log(AuditEventType.ConfigChanged, by?.UserName ?? _session.UserName, by?.Details.GetValueOrDefault("method"), ConfigDiff.Summary(changes),
             ConfigDiff.ToAuditData(changes, reason));
         ThemeManager.SetAccent(_store.Current.Appearance.Accent);
-        LoadFromStore();
-        MarkManaged();
-        ShowFooter("\uE73E", Loc.T("Footer_Saved"));
+        if (!_closed.IsCancellationRequested)
+        {
+            LoadFromStore();
+            MarkManaged();
+            ShowFooter("\uE73E", Loc.T("Footer_Saved"));
+        }
         _afterReload();
     }
 
@@ -304,7 +321,7 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private void UpdateFooter()
     {
-        if (!IsLoaded) return;
+        if (!IsLoaded || _saving) return;
         var dirty = Serialize(_edit) != _savedJson || ScheduleBox.Text.Trim() != ScheduleText(_edit.Lock.Schedule).Trim();
         if (dirty) ShowFooter("\uE7C3", Loc.T("Footer_Unsaved"));
         else if (FooterText.Text == Loc.T("Footer_Unsaved")) ShowFooter("\uE73E", Loc.T("Footer_AllSaved"));
@@ -820,18 +837,16 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private string? CurrentLogFile() => _audit.CurrentFile();
 
-    private void VerifyLog_Click(object sender, RoutedEventArgs e)
+    private async void VerifyLog_Click(object sender, RoutedEventArgs e)
     {
         var file = CurrentLogFile();
         VerifyResult.Visibility = Visibility.Visible;
-        if (file is null)
-        {
-            VerifyText.Text = Loc.T("Audit_NoLog");
-            VerifyResult.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-            return;
-        }
-        // Mit den Ankern des Dienstes und den Schlüsseln dieses Rechners (#15)
-        var result = Platform.AuditTools.Verify(file);
+        VerifyText.Text = file is null ? Loc.T("Audit_NoLog") : Loc.T("Audit_Verifying");
+        VerifyResult.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+        if (file is null) return;
+        // Mit den Ankern des Dienstes und den Schlüsseln dieses Rechners (#15). Gemessen: 3000 Zeilen in 7 s
+        var result = await BackgroundWork.RunAsync(() => Platform.AuditTools.Verify(file), busy => VerifyButton.IsEnabled = !busy);
+        if (_closed.IsCancellationRequested) return;
         var (ok, msg) = (result.Ok, result.Message);
         VerifyText.Text = $"{(ok ? "✓" : "✗")} {System.IO.Path.GetFileName(file)}: {msg}";
         VerifyResult.SetResourceReference(Border.BackgroundProperty, ok ? "SystemFillColorAttentionBackgroundBrush" : "SystemFillColorCriticalBackgroundBrush");

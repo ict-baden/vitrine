@@ -127,6 +127,9 @@
   <data name="Audit_Verify" xml:space="preserve">
     <value>Verify chain</value>
   </data>
+  <data name="Audit_Verifying" xml:space="preserve">
+    <value>Checking the audit log…</value>
+  </data>
   <data name="Common_Browse" xml:space="preserve">
     <value>Browse…</value>
   </data>
@@ -351,6 +354,9 @@
   </data>
   <data name="Footer_Unsaved" xml:space="preserve">
     <value>Unsaved changes</value>
+  </data>
+  <data name="Footer_WaitingForAdmin" xml:space="preserve">
+    <value>Waiting for the confirmation with administrator rights…</value>
   </data>
   <data name="Home_AfterMinutes" xml:space="preserve">
     <value>After {0} min</value>

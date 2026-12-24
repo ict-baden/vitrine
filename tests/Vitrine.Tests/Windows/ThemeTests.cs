@@ -155,4 +155,7 @@ internal static class WpfHost
     });
 
     public static void Run(Action action) => Ui.Value.Invoke(action);
+
+    /// <summary>Auf dem UI-Thread beginnen; Fortsetzungen nach await laufen wieder dort, wie in einem Klick-Handler.</summary>
+    public static Task RunAsync(Func<Task> action) => Ui.Value.InvokeAsync(action).Task.Unwrap();
 }
