@@ -1346,6 +1346,9 @@ Nouvelle empreinte (SHA-256) : {0}</value>
   <data name="Report_LogWritten" xml:space="preserve">
     <value>Rapport du journal d'audit écrit : {0}</value>
   </data>
+  <data name="Report_ReplaceCsv" xml:space="preserve">
+    <value>Le rapport écrit aussi « {0} », et le dossier contient déjà un fichier de ce nom. Le remplacer ?</value>
+  </data>
   <data name="Report_LogEntries" xml:space="preserve">
     <value>Entrées dans le rapport : {0}</value>
   </data>

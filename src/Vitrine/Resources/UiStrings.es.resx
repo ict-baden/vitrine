@@ -1346,6 +1346,9 @@ Nueva huella (SHA-256): {0}</value>
   <data name="Report_LogWritten" xml:space="preserve">
     <value>Informe del registro de auditoría escrito: {0}</value>
   </data>
+  <data name="Report_ReplaceCsv" xml:space="preserve">
+    <value>El informe también escribe «{0}» y en la carpeta ya existe un archivo con ese nombre. ¿Reemplazarlo?</value>
+  </data>
   <data name="Report_LogEntries" xml:space="preserve">
     <value>Entradas en el informe: {0}</value>
   </data>

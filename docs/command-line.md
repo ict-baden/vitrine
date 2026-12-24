@@ -92,8 +92,8 @@ Registers the event source `ICT-Baden Vitrine` in the Windows *Application* log,
 Writes the [authorization report](roles-and-governance.md#authorization-report): who may unlock, emergency sign-in
 groups, roles with their current group members, sign-in methods and whether each value comes from policy – in the
 language of the user interface (`VITRINE_LANGUAGE` works). If `<file>` ends in `.csv`, only CSV is written; otherwise
-HTML into `<file>` and CSV next to it with the same name and `.csv`. The generating account (the account running the
-command) is named in the report.
+HTML into `<file>` and CSV next to it with the same name and `.csv`. Existing files are overwritten. The generating
+account (the account running the command) is named in the report.
 
 With `Security.SettingsAdminOnly` on (default), only a configuration administrator or auditor may run it (checked with
 the groups of the running account, no dialog; VIT-0431 otherwise). Shows a message unless `--quiet` is given. Needs no

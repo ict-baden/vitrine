@@ -1345,6 +1345,9 @@ New fingerprint (SHA-256): {0}</value>
   <data name="Report_LogWritten" xml:space="preserve">
     <value>Audit log report written: {0}</value>
   </data>
+  <data name="Report_ReplaceCsv" xml:space="preserve">
+    <value>The report also writes “{0}”, and the folder already contains a file with this name. Replace it?</value>
+  </data>
   <data name="Report_LogEntries" xml:space="preserve">
     <value>Entries in the report: {0}</value>
   </data>

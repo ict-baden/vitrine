@@ -28,10 +28,9 @@ public static class AuditReports
         var report = AuditReport.Build(folder, period, events, chain, Environment.MachineName, generatedBy, DateTimeOffset.UtcNow, AppInfo.Version, Loc.Event);
         if (report.Files == 0) throw new FileNotFoundException($"{folder}: {Loc.T("Audit_NoLog")}");
 
-        bool csvOnly = string.Equals(Path.GetExtension(full), ".csv", StringComparison.OrdinalIgnoreCase);
-        var csv = csvOnly ? full : Path.ChangeExtension(full, ".csv");
+        var csv = ReportFiles.Csv(full);
         File.WriteAllText(csv, report.ToCsv(), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true)); // mit BOM, damit Excel UTF-8 erkennt
-        if (csvOnly) return (report, [csv]);
+        if (ReportFiles.CsvOnly(full)) return (report, [csv]);
         File.WriteAllText(full, report.ToHtml(Path.GetFileName(csv)), new System.Text.UTF8Encoding(false));
         return (report, [full, csv]);
     }

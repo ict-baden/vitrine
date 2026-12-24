@@ -687,7 +687,7 @@
                         <!-- Eigene Zeile: Neben der Überschrift reicht der Platz nicht in jeder Sprache -->
                         <WrapPanel>
                             <Button x:Name="LogReportButton" Content="{ui:T Audit_LogReport}" Click="LogReport_Click" Margin="0,0,8,8" ToolTip="{ui:T Audit_LogReport_Tip}"/>
-                            <Button Content="{ui:T Audit_Report}" Click="Report_Click" Margin="0,0,8,8" ToolTip="{ui:T Audit_Report_Tip}"/>
+                            <Button x:Name="ReportButton" Content="{ui:T Audit_Report}" Click="Report_Click" Margin="0,0,8,8" ToolTip="{ui:T Audit_Report_Tip}"/>
                             <Button x:Name="VerifyButton" Content="{ui:T Audit_Verify}" Click="VerifyLog_Click" Margin="0,0,8,8"/>
                             <Button Content="{ui:T Audit_OpenFolder}" Click="OpenLogFolder_Click" Margin="0,0,8,8"/>
                         </WrapPanel>

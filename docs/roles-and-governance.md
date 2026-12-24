@@ -173,7 +173,7 @@ Texts are in the user interface language. Two ways to create it:
 
 - **Settings › Audit log › Authorization report** (auditors and configuration administrators): choose a file; Vitrine
   writes the HTML report and a CSV file with the same name next to it (or only CSV if you choose `.csv`) and opens the
-  HTML file.
+  HTML file. Since 1.0.1 it asks before replacing a CSV file that is already there.
 - **Command line:** `Vitrine.exe --authorization-report <file> [--quiet]` – see
   [Command line](command-line.md#--authorization-report-file---quiet).
 

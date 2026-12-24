@@ -1345,6 +1345,9 @@ Neuer Fingerabdruck (SHA-256): {0}</value>
   <data name="Report_LogWritten" xml:space="preserve">
     <value>Protokollbericht geschrieben: {0}</value>
   </data>
+  <data name="Report_ReplaceCsv" xml:space="preserve">
+    <value>Der Bericht schreibt auch „{0}“, und im Ordner liegt schon eine Datei mit diesem Namen. Ersetzen?</value>
+  </data>
   <data name="Report_LogEntries" xml:space="preserve">
     <value>Einträge im Bericht: {0}</value>
   </data>

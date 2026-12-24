@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Vitrine.Abstractions;
 using Vitrine.Core.Audit;
 using Vitrine.Core.Config;
+using Vitrine.Core.Governance;
 using Vitrine.Services.Auth;
 using Vitrine.Services.Lock;
 using Vitrine.Tests.TestSupport;
@@ -402,6 +403,56 @@ public sealed class SettingsWindowTests
         Assert.True(await w.TryCloseAsync());
         var saved = setup.Log().Single(e => e.Event == AuditEventType.ConfigChanged);
         Assert.Equal(("LAB\\supervisor", "windows", "0 -> 17"), (saved.Actor, saved.Method, saved.Data!["Lock.IdleMinutes"]));
+    });
+
+    /// <summary>
+    /// Prüfung vom 2026-12-24: Windows fragt nur vor dem Ersetzen der gewählten HTML-Datei. Die CSV daneben, vielleicht schon vom Prüfer
+    /// bearbeitet, war ohne Frage weg.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Berichte_ersetzen_eine_vorhandene_CSV_nur_nach_Rueckfrage(bool logReport) => WpfHost.RunAsync(() =>
+    {
+        using var setup = new Setup();
+        using var dir = new TempDir();
+        File.WriteAllText(dir.File("r.csv"), "bearbeitet");
+        var w = setup.Open();
+        var (suggested, asked) = (new List<string>(), new List<string>());
+        w.AskLogReport = () => (new(new(2026, 11, 1), new(2026, 11, 30)), AuditReportEvents.All);
+        w.AskReportFile = s => { suggested.Add(s); return suggested.Count == 1 ? dir.File("r.html") : null; };
+        w.AskReplaceCsv = csv => { asked.Add(csv); return false; };
+        (logReport ? w.LogReportButton : w.ReportButton).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        Assert.Equal(["r.csv"], asked);
+        Assert.StartsWith(logReport ? "vitrine-audit-LAB-PC-07-2026-11-01-2026-11-30.html" : "vitrine-authorizations-LAB-PC-07-", suggested[0], StringComparison.Ordinal);
+        Assert.Equal([dir.File("r.html")], suggested.Skip(1)); // „Nein“: zurück zur Auswahl, dann abgebrochen
+        Assert.Equal("bearbeitet", File.ReadAllText(dir.File("r.csv")));
+        Assert.Single(Directory.GetFiles(dir.Path));
+        w.CloseNow();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Frage_vor_dem_Ersetzen_der_CSV_nur_wenn_Windows_sie_nicht_schon_stellt() => WpfHost.RunAsync(() =>
+    {
+        using var setup = new Setup();
+        using var dir = new TempDir();
+        var w = setup.Open();
+        var (chosen, asked) = ("", 0);
+        w.AskReportFile = _ => chosen;
+        w.AskReplaceCsv = _ => { asked++; return true; };
+        string? Choose(string file) { chosen = dir.File(file); return Path.GetFileName(w.ChooseReportFile("Vorschlag.html")); }
+
+        File.WriteAllText(dir.File("r.html"), "");
+        Assert.Equal("r.html", Choose("r.html"));
+        File.WriteAllText(dir.File("r.csv"), "");
+        Assert.Equal("r.CSV", Choose("r.CSV")); // selbst gewählt: Windows hat gefragt
+        Assert.Equal(0, asked);
+        Assert.Equal("r.html", Choose("r.html"));
+        Assert.Equal(1, asked);
+        w.CloseNow();
+        return Task.CompletedTask;
     });
 
     [Fact]

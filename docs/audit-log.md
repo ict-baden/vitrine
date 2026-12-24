@@ -439,7 +439,8 @@ sign, and **CSV** next to it for filtering. It is meant for auditors and configu
 ([Roles](roles-and-governance.md#roles)); it only reads the log.
 
 - **Settings › Audit log › Log report …** asks for the first and last day (default: the previous month) and the events,
-  then for the file. Vitrine opens the report when it is ready.
+  then for the file. Vitrine opens the report when it is ready. If a CSV with the name of the report is already in the
+  folder, Vitrine asks before replacing it.
 - **Command line:** [`--audit-report`](command-line.md#--audit-report-file).
 
 | Part | Content |

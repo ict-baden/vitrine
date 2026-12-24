@@ -20,12 +20,12 @@ public static class AuthorizationReports
             generatedBy, DateTimeOffset.UtcNow, AppInfo.Version, fidoStore);
         var full = Path.GetFullPath(file);
         var utf8 = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true); // mit BOM, damit Excel UTF-8 erkennt
-        if (string.Equals(Path.GetExtension(full), ".csv", StringComparison.OrdinalIgnoreCase))
+        if (ReportFiles.CsvOnly(full))
         {
             File.WriteAllText(full, report.ToCsv(), utf8);
             return [full];
         }
-        var csv = Path.ChangeExtension(full, ".csv");
+        var csv = ReportFiles.Csv(full);
         File.WriteAllText(full, report.ToHtml(), new System.Text.UTF8Encoding(false));
         File.WriteAllText(csv, report.ToCsv(), utf8);
         return [full, csv];

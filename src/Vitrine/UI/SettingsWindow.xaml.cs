@@ -133,6 +133,19 @@ public partial class SettingsWindow : Window, IThemedWindow
         LoadFromStore();
         if (draft is not null) Restore(draft);
         AskUnsaved = () => UnsavedDialog.Ask(this);
+        AskLogReport = () => AuditReportDialog.Ask(this);
+        AskReportFile = suggestion =>
+        {
+            var dlg = new SaveFileDialog
+            {
+                Filter = Loc.T("Audit_ReportFilter"),
+                InitialDirectory = System.IO.Path.GetDirectoryName(suggestion),
+                FileName = System.IO.Path.GetFileName(suggestion),
+            };
+            return dlg.ShowDialog(this) == true ? dlg.FileName : null;
+        };
+        AskReplaceCsv = csv => MessageBox.Show(this, Loc.F("Report_ReplaceCsv", csv), AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
 
         _dirtyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _dirtyTimer.Tick += (_, _) => UpdateFooter();
@@ -1068,15 +1081,35 @@ public partial class SettingsWindow : Window, IThemedWindow
         VerifyResult.SetResourceReference(Border.BackgroundProperty, ok ? "SystemFillColorAttentionBackgroundBrush" : "SystemFillColorCriticalBackgroundBrush");
     }
 
+    /// <summary>Zeitraum und Ereignisse des Protokollberichts (Dialog; in Tests eine Attrappe).</summary>
+    internal Func<(ReportPeriod Period, AuditReportEvents Events)?> AskLogReport { get; set; }
+
+    /// <summary>Datei für einen Bericht, mit Vorschlag; null = abgebrochen (Dialog; in Tests eine Attrappe).</summary>
+    internal Func<string, string?> AskReportFile { get; set; }
+
+    /// <summary>Darf der Bericht die CSV-Datei dieses Namens ersetzen? (Dialog; in Tests eine Attrappe)</summary>
+    internal Func<string, bool> AskReplaceCsv { get; set; }
+
+    /// <summary>
+    /// Datei für einen Bericht wählen; null = abgebrochen. Vor dem Ersetzen der gewählten Datei fragt Windows. Liegt neben der
+    /// HTML-Datei schon eine CSV gleichen Namens, fragt Vitrine; bei „Nein“ geht es wie bei Windows zurück zur Auswahl.
+    /// </summary>
+    internal string? ChooseReportFile(string suggestion)
+    {
+        while (AskReportFile(suggestion) is { } file)
+        {
+            if (Platform.ReportFiles.ReplacedCsv(file) is not { } csv || AskReplaceCsv(System.IO.Path.GetFileName(csv))) return file;
+            // Während der Frage kann jemand anderes entsperrt haben, dann ist das Fenster schon zu
+            if (_closed.IsCancellationRequested) return null;
+            suggestion = file;
+        }
+        return null;
+    }
+
     /// <summary>Berechtigungsbericht (HTML und CSV daneben) für Prüfer und Einstellungs-Administratoren.</summary>
     private async void Report_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new SaveFileDialog
-        {
-            Filter = Loc.T("Audit_ReportFilter"),
-            FileName = $"vitrine-authorizations-{_session.MachineName}-{DateTime.Now:yyyy-MM-dd}.html",
-        };
-        if (dlg.ShowDialog(this) != true) return;
+        if (ChooseReportFile($"vitrine-authorizations-{_session.MachineName}-{DateTime.Now:yyyy-MM-dd}.html") is not { } target) return;
         VerifyResult.Visibility = Visibility.Visible;
         // Ablage der Sicherheitsschlüssel mit letztem Abgleich (vom Dienst, falls erreichbar)
         var fido = await _fido.StatusAsync();
@@ -1084,7 +1117,7 @@ public partial class SettingsWindow : Window, IThemedWindow
             : new(Enum.TryParse<FidoStoreKind>(fido.Store, out var kind) ? kind : FidoStoreKind.Local, fido.LastSync, fido.SyncError, fido.Location);
         try
         {
-            var written = Platform.AuthorizationReports.Write(dlg.FileName, _store, OperatorName, fidoStore);
+            var written = Platform.AuthorizationReports.Write(target, _store, OperatorName, fidoStore);
             VerifyText.Text = "✓ " + Loc.F("Report_Written", string.Join(", ", written.Select(System.IO.Path.GetFileName)));
             VerifyResult.SetResourceReference(Border.BackgroundProperty, "SystemFillColorAttentionBackgroundBrush");
             try { Process.Start(new ProcessStartInfo(written[0]) { UseShellExecute = true }); } catch { }
@@ -1099,9 +1132,8 @@ public partial class SettingsWindow : Window, IThemedWindow
     /// <summary>Protokollbericht für einen Zeitraum (HTML und CSV daneben) für Prüfer und Einstellungs-Administratoren.</summary>
     private async void LogReport_Click(object sender, RoutedEventArgs e)
     {
-        if (AuditReportDialog.Ask(this) is not { } choice) return;
-        var dlg = new SaveFileDialog { Filter = Loc.T("Audit_ReportFilter"), FileName = Platform.AuditReports.FileName(_session.MachineName, choice.Period) };
-        if (dlg.ShowDialog(this) != true) return;
+        if (AskLogReport() is not { } choice) return;
+        if (ChooseReportFile(Platform.AuditReports.FileName(_session.MachineName, choice.Period)) is not { } target) return;
         VerifyResult.Visibility = Visibility.Visible;
         VerifyText.Text = Loc.T("Audit_LogReportRunning");
         VerifyResult.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
@@ -1111,7 +1143,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         try
         {
             // Neben dem UI-Thread: Prüfen und Lesen dauern bei großen Protokollen (BackgroundWork)
-            var (report, files) = await BackgroundWork.RunAsync(() => Platform.AuditReports.Write(dlg.FileName, folder, choice.Period, choice.Events, by),
+            var (report, files) = await BackgroundWork.RunAsync(() => Platform.AuditReports.Write(target, folder, choice.Period, choice.Events, by),
                 busy => LogReportButton.IsEnabled = !busy);
             ok = report.Chain.Ok && report.Unreadable.Count == 0;
             VerifyText.Text = (ok ? "✓ " : "✗ ") + Platform.AuditReports.Message(report, files.Select(f => System.IO.Path.GetFileName(f)!), ", ");
