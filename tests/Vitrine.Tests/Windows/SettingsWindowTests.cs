@@ -367,6 +367,35 @@ public sealed class SettingsWindowTests
         Assert.Equal(["true -> false", "false -> true"], setup.Log().Skip(before + 1).Select(x => x.Data!["Audit.Enabled"]));
     });
 
+    /// <summary>Der Hinweis auf geänderte Richtlinien ist die längste feste Meldung; sie verschwand unter den Schaltflächen.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("zh-Hans")]
+    public Task Meldung_der_Fussleiste_ist_ganz_zu_lesen(string language) => WpfHost.RunAsync(async () =>
+    {
+        using var _ = new UiCulture(language);
+        using var setup = new Setup();
+        var w = setup.Open();
+        w.ShowActivated = w.ShowInTaskbar = false;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = w.Top = -32000;
+        (w.Width, w.Height) = (w.MinWidth, w.MinHeight);
+        w.Show();
+        Edit(w).Lock.IdleMinutes = 17;
+        setup.Policy["Security.ExitRequiresAdmin"] = 0;
+        await setup.ReloadAsync(w);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(Loc.T("Footer_ConfigReloadedUnsaved"), w.FooterText.Text);
+        var text = w.FooterText.TransformToAncestor(w).TransformBounds(new Rect(w.FooterText.RenderSize));
+        var button = w.DiscardButton.TransformToAncestor(w).TransformBounds(new Rect(w.DiscardButton.RenderSize));
+        Assert.True(text.Right <= button.Left, $"{text} {button}");
+        Assert.InRange(text.Bottom, 1, w.ActualHeight);
+        w.CloseNow();
+    });
+
     private static SettingCard Card(DependencyObject root, string path) => Cards(root).Single(c => c.PolicyPath == path);
 
     private static IEnumerable<SettingCard> Cards(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
