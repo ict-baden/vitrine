@@ -102,8 +102,25 @@ does with them is up to the application and its operator; treat them like passwo
 The MSI and `install.ps1` install the Windows service **ICT-Baden Vitrine** (`ICT-Baden.Vitrine`, runs as `SYSTEM`).
 It starts Vitrine in every user session and supervises it through `\\.\pipe\ICT-Baden.Vitrine.Service`. To do so it
 learns, for each session, the session number, the process ID of Vitrine and whether the session is locked. It keeps
-this only in memory. It writes its own entries to the audit log and the event log (see above) and, if Vitrine
-disappears while locked, disconnects that session (Windows sign-in screen). It opens no network connection.
+this only in memory. It writes the audit log and the event log (see above) and, if Vitrine disappears while locked,
+disconnects that session (Windows sign-in screen).
+
+**What the service receives for signatures and security keys.** So that it can check a sign-in itself, Vitrine passes it
+the user name and Windows password, the Microsoft ID token, or the answer of the security key – over the protected pipe
+`\\.\pipe\ICT-Baden.Vitrine.Audit`, for electronic signatures and for registering and revoking security keys; for
+unlocking only the answer of a security key. Passwords and tokens stay in memory only for that check and are never
+written or logged.
+
+**Its network connections,** all to places you set up:
+
+- **Microsoft's signing keys** from `https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys`, only after a
+  Microsoft sign-in for a signature or for registering or revoking a security key; kept in memory for 12 hours. The
+  request contains the tenant ID and the application ID, nothing about the person.
+- **Active Directory** (LDAP) with `Fido.Store = ActiveDirectory`: it reads the registered keys every
+  `Fido.SyncMinutes` and at each sign-in, and writes a key with the account of the registrar.
+- **Your file server** (SMB) with `Audit.NetworkDirectory`: the network copy of the audit log.
+- **Domain controllers,** through Windows, when it checks a Windows password or the account and groups of a person who
+  signs in with a security key.
 
 ## Registry
 
@@ -112,6 +129,8 @@ disappears while locked, disconnects that session (Windows sign-in screen). It o
 | `HKLM\SOFTWARE\Policies\ICT-Baden\Vitrine`, `HKCU\SOFTWARE\Policies\ICT-Baden\Vitrine` | policies | Group Policy or Intune (ADMX) |
 | `HKLM\SOFTWARE\Policies\Vitrine`, `HKCU\SOFTWARE\Policies\Vitrine` | old policy path, still read | older ADMX |
 | `HKLM\SOFTWARE\Policies\ICT-Baden\Vitrine\Plugins\HttpAuth` (old: `…\Policies\Vitrine\Plugins\HttpAuth`) | URL of the HttpAuth sample plugin | you |
+| `HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` | state of the signed audit log: public keys, last sequence number and hash per month, folders of the log files (also those it has left); no names of people, no private key. Everyone may read, only SYSTEM may write. Kept when Vitrine is uninstalled | the service |
+| `HKLM\SOFTWARE\ICT-Baden\Vitrine\FidoCounters` | only with `Fido.Store = ActiveDirectory`: signature counter and time of last use per security key (SHA-256 of its ID, no names). Only SYSTEM has access. Kept when Vitrine is uninstalled | the service |
 | `HKLM\SOFTWARE\ICT-Baden\Vitrine` | `Supervise` (1 = the service supervises, 0 = `SERVICE=0`), `Service` and `Autostart` (the MSI options, kept for updates), `StartMenuShortcut` | MSI |
 | `HKLM\SOFTWARE\ICT-Baden\Vitrine\ServiceState` (volatile: only in memory, gone after a Windows restart) | `LockedSessions`: numbers of the sessions that were locked when the service stopped, so that the next service starts Vitrine locked there; deleted when the service starts | the service |
 | `HKLM\SYSTEM\CurrentControlSet\Services\ICT-Baden.Vitrine` | registration of the service (`"…\Vitrine.exe" --service`, LocalSystem, automatic start, restart after failure) | MSI, `install.ps1` |
@@ -123,6 +142,9 @@ disappears while locked, disconnects that session (Windows sign-in screen). It o
 | `HKCU\Software\ICT-Baden\Vitrine\State`, value `DisableLockWorkstationBefore` | previous `DisableLockWorkstation` (`-1` = not set) while a value set by Vitrine itself (without the service) is in place; deleted together with it | Vitrine |
 | `HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\ICT-Baden Vitrine` (old: `…\Application\Vitrine`) | event source registration | MSI, `install.ps1`, `Vitrine.exe --register-eventlog` |
 
+Not in the registry, but also part of Windows: the **private key of the audit log**, a CNG machine key named
+`ICT-Baden.Vitrine.Audit.<date>.<random>`. Only SYSTEM may use it, and it cannot be exported.
+
 ## Network connections
 
 **Vitrine itself** opens no connection to ICT Baden or any other service of its own. There is no telemetry, no crash
@@ -132,7 +154,9 @@ reporting and no update check. All other connections come from features you set 
 |---|---|---|
 | **Microsoft Entra ID sign-in** | someone uses *Continue with Microsoft* (unlock, signature, administrator confirmation), or *Test sign-in* in the settings | Microsoft's sign-in service (public Azure cloud) through MSAL and Vitrine's sign-in window (WebView2; with `Entra.UseBroker = true`: the Windows account broker). The WebView2 Runtime is part of Windows; its own diagnostic data follows the device's Windows/Edge diagnostic-data settings; MSAL sends its name, version and the operating system in request headers, as every MSAL application does; the account, the sign-in data and the information that Conditional Access needs go to Microsoft. Processing at Microsoft falls under your organisation's agreement with Microsoft. Access tokens for applications go to the API the administrator allowed. |
 | **MSAL runtime (`msalruntime.dll`)** | in the release packages (`Microsoft.Identity.Client.NativeInterop` 0.20.4, MIT – [Entra ID](entra-id.md#windows-account-broker-wam-and-microsoft-licence-terms)); used only during a Microsoft sign-in with `Entra.UseBroker = true`; not in builds with `-p:WamBroker=false` | It passes the sign-in to the Windows account broker (WAM, part of Windows), which contacts Microsoft's sign-in service for the account. See [What the MSAL runtime sends](#what-the-msal-runtime-sends) below. |
-| **Windows sign-in and group names** | Windows password sign-in; resolving `DOMAIN\group` entries | Windows contacts your domain controllers as for any logon |
+| **Microsoft's signing keys** ([service](#the-service)) | a signature with Microsoft Entra ID, or a registrar who signs in with it | `login.microsoftonline.com`, by the service as the computer; at most every 12 hours per tenant, sooner only if a token names an unknown key |
+| **Windows sign-in and group names** | Windows password sign-in; sign-in with a security key (account state and groups); resolving `DOMAIN\group` entries; members of groups in the authorization report | Windows contacts your domain controllers as for any logon |
+| **Security keys in Active Directory** ([service](#the-service)) | `Fido.Store = ActiveDirectory` | your domain controllers (LDAP, signed and sealed) |
 | **Network copy of the audit log** | `Audit.NetworkDirectory` is set | your file server (SMB) |
 | **Plugins** | a plugin is installed and used | wherever the plugin connects. The [HttpAuth sample](plugins.md#sample-httpauth) sends user name, **password**, reason and computer name to the https URL you configure. |
 | **Scripts** | `Scripts.On…` commands are set | whatever the commands do |
@@ -169,23 +193,37 @@ not a network capture**:
 
 1. **Exit Vitrine** in every session and uninstall it (MSI: *Apps & features*; script: `deploy\install.ps1 -Uninstall`).
    Uninstalling stops and removes the service and removes the program files, the autostart entry for all users and the
-   Start menu entry, but **not** the configuration and the audit logs. Without the MSI or the script, remove the service
+   Start menu entry, but **not** the configuration, the audit logs, the registered security keys and the state and key of
+   the signed audit log. Without the MSI or the script, remove the service
    as administrator with `sc.exe stop ICT-Baden.Vitrine` and `sc.exe delete ICT-Baden.Vitrine`.
 2. **Delete the folders:**
-   - `%ProgramData%\ICT-Baden\Vitrine` (configuration and audit logs) and `%ProgramData%\Vitrine` (older builds);
+   - `%ProgramData%\ICT-Baden\Vitrine` (configuration, audit logs, registered security keys) and `%ProgramData%\Vitrine` (older builds);
+   - the folder in `Audit.Directory`, if you set one, and folders set earlier;
    - in every user profile `%LocalAppData%\Vitrine`, `%LocalAppData%\ICT-Baden\Vitrine` (leftovers of the sign-in window) and `%AppData%\Vitrine`;
-   - the network copies `<COMPUTERNAME>-audit-*.jsonl` on the share, if used.
+   - with the single exe, the libraries it unpacked: `%TEMP%\.net\Vitrine` in the user profiles;
+   - the network copies `<COMPUTERNAME>-audit-*.jsonl` and `<COMPUTERNAME>-audit-keys.json` on the share, if used;
+   - reports you saved.
    Check your retention obligations first ([Retention](#retention)).
 3. **Registry:** remove the policies by removing the Group Policy or Intune profile (keys
    `SOFTWARE\Policies\ICT-Baden\Vitrine` and `SOFTWARE\Policies\Vitrine` in HKLM and HKCU), the value `Vitrine` under
-   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for each user who switched on "Start with Windows", and
-   `HKLM\SOFTWARE\ICT-Baden\Vitrine` if it is still there. If `…\Vitrine\Restrictions` still has a subkey, the
-   Ctrl+Alt+Del values listed under [Registry](#registry) are still set for the user with that SID: remove them there
-   first (Vitrine normally restores them when the workstation is unlocked, at the latest when the user signs in again).
+   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for each user who switched on "Start with Windows",
+   `HKCU\Software\ICT-Baden\Vitrine` for each user, and `HKLM\SOFTWARE\ICT-Baden\Vitrine` if it is still there. Two things to
+   know about the last one:
+   - If its subkey `Restrictions` still has an entry, the Ctrl+Alt+Del values listed under [Registry](#registry) are
+     still set for the user with that SID: remove them there first (Vitrine normally restores them when the workstation
+     is unlocked, at the latest when the user signs in again).
+   - Its subkeys `Audit` and `FidoCounters` belong to SYSTEM. An administrator has to take ownership to delete them. Keep
+     `Audit` as long as you keep the logs: without it (or an export with `--export-audit-key`) a cut-off end is no
+     longer noticed.
 4. **Event source** (as administrator, in PowerShell):
    `[Diagnostics.EventLog]::DeleteEventSource("ICT-Baden Vitrine")` and, on older installations, the same with `"Vitrine"`.
    This removes only the registration; entries already in the Application log stay until the log is overwritten or
    cleared.
+5. **Active Directory,** only with `Fido.Store = ActiveDirectory` and when no computer of the domain uses Vitrine any more:
+   delete the container `CN=Vitrine,CN=Program Data,<domain>` (or the one in `Fido.DirectoryContainer`). It holds the
+   registered keys with names and SIDs.
+6. **Key of the audit log:** the CNG machine key `ICT-Baden.Vitrine.Audit.<date>.<random>` stays in the key store of
+   Windows. It contains no personal data, and nothing uses it once the service is gone.
 
 ## Retention
 

@@ -2,6 +2,8 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Vitrine.Core.About;
+using Vitrine.Core.Auth;
+using Vitrine.Core.Lock;
 using Vitrine.Tests.TestSupport;
 
 namespace Vitrine.Tests.Infrastructure;
@@ -79,6 +81,33 @@ public sealed class RepositoryTests
                 if (!File.Exists(file)) missing.Add($"{Path.GetRelativePath(RepoPaths.Root, page)}: {m.Groups["p"].Value}");
             }
         Assert.True(missing.Count == 0, string.Join("\n", missing));
+    }
+
+    [Fact]
+    public void Datenschutzseite_nennt_Registry_und_Netzwerk_wie_der_Code()
+    {
+        // Prüfung vom 2026-12-23: „It opens no network connection“ stimmte nicht mehr (Signaturschlüssel von Microsoft, LDAP,
+        // Netzkopie), NoClose und der Schlüssel mit den Ankern des Protokolls fehlten ganz
+        var page = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/data-and-privacy.md")).Replace("\r\n", "\n");
+        string Section(string title) => Regex.Match(page, $@"(?<=\n## {title}\n).*?(?=\n## )", RegexOptions.Singleline).Value;
+        var registry = Section("Registry");
+        var delete = Section("Deleting everything");
+        foreach (var value in SasRestrictions.Values.Select(v => v.value).Append(LockWorkstationPolicy.Value).Append(LockWorkstationPolicy.MarkerValue))
+            Assert.Contains($"`{value}`", registry);
+        foreach (var key in new[] { AppPaths.ServiceStateKey, AppPaths.RestrictionsKey, AppPaths.AuditStateKey, AppPaths.FidoCountersKey })
+            Assert.Contains($@"HKLM\{key}", registry);
+        Assert.Contains($@"HKCU\{AppPaths.UserStateKey}", registry);
+        // Bleibt nach der Deinstallation und muss deshalb unter „Löschen“ stehen
+        foreach (var text in new[] { $@"HKLM\{AppPaths.ProductKey}", $@"HKCU\Software\{AppPaths.Vendor}\{AppInfo.Name}", AppPaths.AuditKeyName, "CN=Vitrine,CN=Program Data", "`Restrictions`" })
+            Assert.Contains(text, delete);
+        var service = Section("The service");
+        var network = Section("Network connections");
+        Assert.DoesNotContain("no network connection", service);
+        foreach (var text in new[] { EntraIdToken.KeysUri("t", "c").Host, "LDAP", "SMB" })
+        {
+            Assert.Contains(text, service);
+            Assert.Contains(text, network);
+        }
     }
 
     [Fact]
