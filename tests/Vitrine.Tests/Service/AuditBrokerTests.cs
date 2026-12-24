@@ -393,6 +393,57 @@ public sealed class AuditBrokerTests : IDisposable
         Assert.Equal("VIT-0321", (string)(await Entra(Token(p => p["auth_time"] = _now.ToUnixTimeSeconds() - 600)))["code"]!);
     }
 
+    /// <summary>Token von Microsoft, dessen Uhr um <paramref name="ahead"/> hinter der des Rechners liegt.</summary>
+    /// <param name="signedInBefore">Anmeldung so lange vor der Ausstellung.</param>
+    private string TokenWithClock(TimeSpan ahead, TimeSpan signedInBefore, string? nonce = null) => Token(p =>
+    {
+        var microsoft = (_now - ahead).ToUnixTimeSeconds();
+        p["iat"] = microsoft;
+        p["nbf"] = microsoft;
+        p["exp"] = microsoft + 3600;
+        p["auth_time"] = microsoft - (long)signedInBefore.TotalSeconds;
+    }, nonce: nonce);
+
+    [Theory]
+    [InlineData(-180)]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(180)]
+    [InlineData(280)]
+    public async Task Frische_Anmeldung_gilt_auch_wenn_die_Rechneruhr_falsch_geht(int secondsAhead)
+    {
+        // Ging der Rechner mehr als 2 Minuten vor, war vorher jede Signatur mit Microsoft „nicht frisch“
+        var ahead = TimeSpan.FromSeconds(secondsAhead);
+        _config.Entra.MaxAuthAgeSeconds = 60;
+        var v = await Entra(TokenWithClock(ahead, TimeSpan.FromSeconds(5)));
+        Assert.True((bool)v["ok"]!, v.ToJsonString());
+        // Schon vor der Anfrage angemeldet (SSO): bei jedem Abstand abgelehnt
+        _config.Entra.MaxAuthAgeSeconds = 0;
+        Assert.Equal("VIT-0321", (string)(await Entra(TokenWithClock(ahead, TimeSpan.FromMinutes(10))))["code"]!);
+        // Ebenso allein mit dem Höchstalter
+        _config.Entra.ForceFreshSignIn = false;
+        _config.Entra.MaxAuthAgeSeconds = 300;
+        Assert.False((bool)(await Entra(TokenWithClock(ahead, TimeSpan.FromMinutes(10))))["ok"]!);
+    }
+
+    [Fact]
+    public async Task Zurueckgehaltenes_Token_macht_eine_alte_Anmeldung_nicht_frisch()
+    {
+        // Von der Uhr allein ist nicht zu unterscheiden, ob der Rechner 9 Minuten vorgeht oder jemand 9 Minuten gewartet hat
+        var nonce = Challenge();
+        var old = TokenWithClock(TimeSpan.Zero, TimeSpan.FromMinutes(9), nonce);
+        _now += TimeSpan.FromMinutes(9);
+        Assert.Equal("VIT-0321", (string)(await Entra(old))["code"]!);
+
+        // Höchstalter 5 Minuten: 4 Minuten alt ausgestellt, 5 Minuten später vorgelegt
+        _config.Entra.ForceFreshSignIn = false;
+        _config.Entra.MaxAuthAgeSeconds = 300;
+        nonce = Challenge();
+        old = TokenWithClock(TimeSpan.Zero, TimeSpan.FromMinutes(4), nonce);
+        _now += TimeSpan.FromMinutes(5);
+        Assert.Equal("VIT-0321", (string)(await Entra(old))["code"]!);
+    }
+
     [Fact]
     public async Task Entra_Token_nur_einmal()
     {

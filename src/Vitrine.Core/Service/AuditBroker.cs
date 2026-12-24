@@ -91,8 +91,8 @@ public sealed class AuditBroker
     public static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// Toleranz zwischen der Uhr von Microsoft (auth_time) und der des Rechners, wenn Entra.ForceFreshSignIn eine Anmeldung
-    /// nach der Signaturanfrage verlangt.
+    /// Toleranz, wenn Entra.ForceFreshSignIn eine Anmeldung nach der Signaturanfrage verlangt: so viel darf auth_time vor der
+    /// Anfrage (Rechneruhr) oder vor der Ausstellung des Tokens (iat, Uhr von Microsoft) liegen.
     /// </summary>
     public static readonly TimeSpan AuthTimeSkew = TimeSpan.FromMinutes(2);
 
@@ -408,12 +408,21 @@ public sealed class AuditBroker
         }
         // auth_time ist Pflicht (optionaler Claim der App-Registrierung): Nur so sieht der Dienst, wann die Person sich
         // wirklich angemeldet hat – iat ist bei SSO frisch, auch ohne neue Anmeldung
-        if (!long.TryParse(Claim("auth_time"), System.Globalization.NumberStyles.Integer, CultureInfo.InvariantCulture, out var authSeconds))
+        if (!long.TryParse(Claim("auth_time"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var authSeconds))
             return AuthOutcome.Fail(CoreText.Error(ErrorCodes.ServiceEntraAuthTimeMissing), ErrorCodes.ServiceEntraAuthTimeMissing);
         var authTime = DateTimeOffset.FromUnixTimeSeconds(authSeconds);
-        if (s.ForceFreshSignIn && authTime < challenge.Issued - AuthTimeSkew)
+        // auth_time kommt von der Uhr von Microsoft, die Anfrage von der des Rechners; geht der vor, galt jede Anmeldung als zu
+        // alt. Deshalb zählt auch der Vergleich mit iat, das von derselben Uhr kommt: Das Token trägt die Nonce dieser Anfrage,
+        // iat liegt also nach ihr – und eine Anmeldung kurz vor iat ebenso. Bewusst nicht die Rechneruhr um „iat − jetzt“
+        // verschieben (wie EntraClaims.ClockOffset beim Entsperren): Wer das Token zurückhält, verschöbe sie mit und bekäme
+        // eine Anmeldung von vor der Anfrage durch.
+        var issued = long.TryParse(Claim("iat"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var iat)
+            ? DateTimeOffset.FromUnixTimeSeconds(iat) : (DateTimeOffset?)null;
+        if (s.ForceFreshSignIn && authTime < challenge.Issued - AuthTimeSkew && !(authTime >= issued - AuthTimeSkew))
             return AuthOutcome.Fail(CoreText.Error(ErrorCodes.ServiceEntraNotFresh), ErrorCodes.ServiceEntraNotFresh);
-        if (s.MaxAuthAgeSeconds > 0 && now - authTime > TimeSpan.FromSeconds(s.MaxAuthAgeSeconds))
+        // Alter ohne Vergleich der beiden Uhren: bis zur Ausstellung (Microsoft) plus höchstens die Zeit seit der Anfrage (Rechner)
+        var maxAge = TimeSpan.FromSeconds(s.MaxAuthAgeSeconds);
+        if (s.MaxAuthAgeSeconds > 0 && now - authTime > maxAge && !(issued - authTime + (now - challenge.Issued) <= maxAge))
             return AuthOutcome.Fail(CoreText.Error(ErrorCodes.ServiceEntraNotFresh), ErrorCodes.ServiceEntraNotFresh);
 
         return EntraClaims.Evaluate(new EntraSignIn(check.Claims!, Claim("tid"), Claim("oid"), Claim("preferred_username")), s, client.Sid,

@@ -237,8 +237,10 @@ to the checks above:
 2. **`auth_time` is required** (VIT-0320 without it). A token from a single sign-on session is freshly *issued* but
    keeps the old `auth_time`; someone who controls the session app could otherwise get a token from the browser
    session of a person who signed earlier.
-3. With `Entra.ForceFreshSignIn` (default), `auth_time` must be after the signature request (2 minutes tolerance for
-   the clocks) – otherwise VIT-0321. With `Entra.MaxAuthAgeSeconds > 0`, it must not be older than that (VIT-0321).
+3. With `Entra.ForceFreshSignIn` (default), `auth_time` must be after the signature request (2 minutes tolerance) –
+   otherwise VIT-0321. With `Entra.MaxAuthAgeSeconds > 0`, it must not be older than that (VIT-0321). A computer clock
+   that is a few minutes off does not matter (since 1.0.1): a sign-in at most 2 minutes before the token was issued
+   (`iat`, also Microsoft's clock) counts as well, because the token carries the nonce of this request.
    With both switched off, a sign-in of any age counts: do not do that on GxP workstations.
 4. Signature of the token with the tenant's keys, issuer, audience (`Entra.ClientId` of the **device** configuration),
    validity and age (VIT-0311, VIT-0312).
