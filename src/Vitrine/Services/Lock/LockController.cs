@@ -35,6 +35,8 @@ public sealed class LockController : IDisposable
     private readonly List<OverlayWindow> _overlays = new();
     private readonly DispatcherTimer _topmostTimer;
     private UnlockWindow? _prompt;
+    // Nur ein Dialog gleichzeitig, auch während er vorbereitet wird
+    private readonly PromptTurn _prompts = new();
     private bool _externalFlow;
     private readonly FailureThrottle _throttle = new();
     private DateTime _lastNudge;
@@ -200,7 +202,9 @@ public sealed class LockController : IDisposable
         _externalFlow = false;
         // Fehlversuche aus Signatur- und Admin-Dialogen vor der Sperre zählen nicht für die neue Sperre
         _throttle.Reset();
-        // Ein offener Signatur- oder Admin-Dialog darf nicht über dem Sperrbildschirm bedienbar bleiben
+        // Ein offener Signatur- oder Admin-Dialog darf nicht über dem Sperrbildschirm bedienbar bleiben, ein vorbereiteter
+        // nicht mehr erscheinen
+        _prompts.Locking();
         if (_prompt is { Kind: not PromptKind.Unlock } other) other.Close();
 
         // Zuerst blockieren und abdecken – alles Weitere darf scheitern, ohne dass die Sperre unvollständig bleibt.
@@ -621,12 +625,18 @@ public sealed class LockController : IDisposable
 
     public async Task ShowUnlockPromptAsync()
     {
-        if (Status != LockStatus.Locked || PromptActive) return;
-
         // Microsoft am Sperrbildschirm im eigenen Anmeldefenster oder mit Broker; ohne WebView2-Laufzeit und ohne Broker
         // nicht (VIT-0190). Bleibt nichts übrig, das Windows-Kennwort – das melden Protokoll und Einstellungen (VIT-0016)
-        var methods = await _auth.GetActiveAsync(LockScreenMethods.Filter(Cfg.Unlock.Methods, EntraIdProvider.OnLockScreen(Cfg.Entra)));
-        if (Status != LockStatus.Locked || PromptActive) return;
+        var who = await _prompts.ShowAsync(unlock: true, () => Status == LockStatus.Locked && !PromptActive,
+            () => _auth.GetActiveAsync(LockScreenMethods.Filter(Cfg.Unlock.Methods, EntraIdProvider.OnLockScreen(Cfg.Entra))), ShowUnlockDialog);
+        if (who is not null) Unlock(who, who.Details.TryGetValue("method", out var m) ? m : "?");
+    }
+
+    /// <summary>Signatur, Bestätigung, Registrierende: nie über dem Sperrbildschirm und nie neben einem anderen Dialog.</summary>
+    private bool OtherPromptAllowed() => Status != LockStatus.Locked && !PromptActive;
+
+    private async Task<AuthOutcome?> ShowUnlockDialog(List<IAuthProvider> methods)
+    {
         PromptRequest Request(Func<IAuthProvider, AuthRequest, PromptInput, Task<(AuthOutcome? ok, string? error, TimeSpan delay)>> verify,
             Action<UnlockWindow, bool> externalFlowChanged) => new()
         {
@@ -652,7 +662,6 @@ public sealed class LockController : IDisposable
         Log(AuditEventType.PromptShown);
         ScriptRunner.Run(Cfg.Scripts.OnPromptShown, "prompt", Cfg.Scripts.TimeoutSeconds);
 
-        AuthOutcome? who;
         if (_desk.OnLockDesktop && _host is { Running: true } host)
         {
             // Dialog auf dem Sperr-Desktop: Rückrufe kommen vom Thread des Sperr-Desktops und werden hierher geholt.
@@ -663,10 +672,9 @@ public sealed class LockController : IDisposable
                 (p, r, i) => _ui.InvokeAsync(() => VerifyAsync(p, r, i, PromptKind.Unlock,
                     owner: DesktopSignIn.NeedsWindowsDesktop(p.Id, p.Input) ? PrimaryOverlayHandle : null)).Task.Unwrap(),
                 (_, active) => _ui.BeginInvoke(() => SetDesktopExternalFlow(token, active)));
-            who = await RunDesktopPrompt(host, token, remote, req);
+            return await RunDesktopPrompt(host, token, remote, req);
         }
-        else who = await RunPrompt(req);
-        if (who is not null) Unlock(who, who.Details.TryGetValue("method", out var m) ? m : "?");
+        return await RunPrompt(req);
     }
 
     /// <summary>Elektronische Signatur für Fachanwendungen (über die Integrations-Schnittstelle).</summary>
@@ -676,7 +684,7 @@ public sealed class LockController : IDisposable
         IReadOnlyList<string>? scopes = null)
     {
         // Nie über dem Sperrbildschirm: der Dialog würde den gesperrten Arbeitsplatz für eine Anmeldung öffnen
-        if (PromptActive || Status == LockStatus.Locked) return null;
+        if (!OtherPromptAllowed()) return null;
         // Schreibt der Dienst das Protokoll, ist er aber nicht erreichbar: keine Signatur, die niemand prüft und einträgt
         if (SignatureService is { Connected: false })
         {
@@ -684,41 +692,17 @@ public sealed class LockController : IDisposable
                 data: new() { ["code"] = ErrorCodes.AuditServiceUnavailable, ["reason"] = reason });
             return AuthOutcome.Fail(CoreText.Error(ErrorCodes.AuditServiceUnavailable), ErrorCodes.AuditServiceUnavailable);
         }
-        var methods = (await _auth.GetActiveAsync(Cfg.Unlock.Methods)).Where(m => m.Id != "pin").ToList();
-        if (scopes is { Count: > 0 })
+        // Der Platz ist wieder frei, sobald der Dialog zu ist, nicht erst nach dem Eintrag durch den Dienst
+        bool shown = false;
+        var who = await _prompts.ShowAsync(unlock: false, OtherPromptAllowed, () => SignatureMethods(scopes), async methods =>
         {
-            // Ein Token gibt es nur von Microsoft; auch wenn Entra nicht unter den Entsperr-Verfahren steht
-            methods = _auth.Get("entra") is { } entra && await entra.IsAvailableAsync(CancellationToken.None) ? [entra] : [];
             if (methods.Count == 0) return null;
-        }
-        else if (methods.Count == 0 && _auth.Get("windows") is { } w) methods.Add(w);
-
-        var req = new PromptRequest
-        {
-            Kind = PromptKind.Signature,
-            Heading = _session.DisplayName,
-            SubHeading = (requester, client) switch
-            {
-                (null, null) => null,
-                ({ } r, null) => Loc.F("Prompt_RequestedBy", r),
-                (null, { } c) => Loc.F("Prompt_RequestedBy", c),
-                ({ } r, { } c) => Loc.F("Prompt_RequestedByProcess", r, c),
-            },
-            Reason = reason,
-            Initials = _session.Initials,
-            SignReason = reason,
-            SignMeaning = meaning,
-            Methods = methods,
-            DefaultUser = _session.Upn ?? _session.UserName,
-            TimeoutSeconds = Math.Max(60, Cfg.Unlock.PromptTimeoutSeconds),
-            LogoPath = Cfg.Appearance.LogoPath,
-            Verify = (p, r, i) => VerifyAsync(p, r, i, PromptKind.Signature, scopes: scopes),
-            ExternalFlowChanged = SetExternalFlow,
-        };
-        AuthOutcome? who;
-        // Sicherheitsschlüssel für eine Signatur nur aus diesem Dialog (der Windows-Sicherheitsdialog zeigt den Zweck nicht)
-        using (FidoGate?.Open(FidoPurpose.Signature))
-            who = await RunPrompt(req);
+            shown = true;
+            // Sicherheitsschlüssel für eine Signatur nur aus diesem Dialog (der Windows-Sicherheitsdialog zeigt den Zweck nicht)
+            using (FidoGate?.Open(FidoPurpose.Signature))
+                return await RunPrompt(SignaturePrompt(methods, reason, meaning, requester, client, scopes));
+        });
+        if (!shown) return null;
         if (who is not null && SignatureService is { } service)
         {
             // Der Dienst trägt die Signatur ein; Person und Verfahren kommen aus seinem Ticket, nicht aus der App
@@ -756,6 +740,47 @@ public sealed class LockController : IDisposable
         return null;
     }
 
+    /// <summary>Verfahren für eine Signatur: nie das gemeinsame Kennwort; ein Zugriffstoken gibt es nur von Microsoft (leer = nicht verfügbar).</summary>
+    private async Task<List<IAuthProvider>> SignatureMethods(IReadOnlyList<string>? scopes)
+    {
+        // Mit Scopes auch dann Microsoft, wenn Entra nicht unter den Entsperr-Verfahren steht
+        if (scopes is { Count: > 0 })
+            return _auth.Get("entra") is { } entra && await entra.IsAvailableAsync(CancellationToken.None) ? [entra] : [];
+        return await PersonalMethods();
+    }
+
+    /// <summary>Entsperr-Verfahren ohne das gemeinsame Kennwort; bleibt keins, das Windows-Kennwort.</summary>
+    private async Task<List<IAuthProvider>> PersonalMethods()
+    {
+        var methods = (await _auth.GetActiveAsync(Cfg.Unlock.Methods)).Where(m => m.Id != "pin").ToList();
+        if (methods.Count == 0 && _auth.Get("windows") is { } w) methods.Add(w);
+        return methods;
+    }
+
+    private PromptRequest SignaturePrompt(List<IAuthProvider> methods, string reason, string? meaning, string? requester, string? client,
+        IReadOnlyList<string>? scopes) => new()
+    {
+        Kind = PromptKind.Signature,
+        Heading = _session.DisplayName,
+        SubHeading = (requester, client) switch
+        {
+            (null, null) => null,
+            ({ } r, null) => Loc.F("Prompt_RequestedBy", r),
+            (null, { } c) => Loc.F("Prompt_RequestedBy", c),
+            ({ } r, { } c) => Loc.F("Prompt_RequestedByProcess", r, c),
+        },
+        Reason = reason,
+        Initials = _session.Initials,
+        SignReason = reason,
+        SignMeaning = meaning,
+        Methods = methods,
+        DefaultUser = _session.Upn ?? _session.UserName,
+        TimeoutSeconds = Math.Max(60, Cfg.Unlock.PromptTimeoutSeconds),
+        LogoPath = Cfg.Appearance.LogoPath,
+        Verify = (p, r, i) => VerifyAsync(p, r, i, PromptKind.Signature, scopes: scopes),
+        ExternalFlowChanged = SetExternalFlow,
+    };
+
     /// <summary>Administrator-Bestätigung (Beenden, Einstellungen): Rolle „Einstellungs-Administrator“.</summary>
     /// <param name="why">Was freigegeben werden soll, in der Sprache der Oberfläche (Anzeige).</param>
     /// <param name="action">Dasselbe als feste englische Kennung fürs Protokoll.</param>
@@ -768,10 +793,7 @@ public sealed class LockController : IDisposable
     /// </summary>
     public async Task<AuthOutcome?> RequireRoleAsync(string why, string action, IReadOnlyCollection<VitrineRole> roles)
     {
-        if (PromptActive) return null;
-        var methods = (await _auth.GetActiveAsync(Cfg.Unlock.Methods)).Where(m => m.Id != "pin").ToList();
-        if (methods.Count == 0 && _auth.Get("windows") is { } w) methods.Add(w);
-        var req = new PromptRequest
+        var who = await _prompts.ShowAsync(unlock: false, OtherPromptAllowed, PersonalMethods, methods => RunPrompt(new PromptRequest
         {
             Kind = PromptKind.Admin,
             Heading = Loc.T("Prompt_AdminHeading"),
@@ -786,8 +808,7 @@ public sealed class LockController : IDisposable
             ExternalFlowChanged = SetExternalFlow,
             ReasonRequired = Cfg.Security.ReasonRequiredForAdminActions,
             ReasonMinLength = Reasons.EffectiveMinLength(Cfg.Security.ReasonMinLength),
-        };
-        var who = await RunPrompt(req);
+        }));
         if (who is not null)
         {
             var data = new Dictionary<string, string> { ["roles"] = string.Join(",", Roles.RolesOf(who)) };
@@ -806,27 +827,30 @@ public sealed class LockController : IDisposable
     /// <param name="why">Was freigegeben werden soll, in der Sprache der Oberfläche (Anzeige).</param>
     public async Task<AuthOutcome?> RequireRegistrarAsync(string why)
     {
-        if (PromptActive || AuditLink is not { Connected: true } link) return null;
+        if (AuditLink is not { Connected: true } link) return null;
         var ids = new List<string> { "windows" };
         ids.AddRange(Cfg.Unlock.Methods.Where(m => m is "entra" or FidoProtocol.MethodId));
-        var methods = (await _auth.GetActiveAsync(ids)).Where(m => m.Id is "windows" or "entra" or FidoProtocol.MethodId).ToList();
-        var req = new PromptRequest
+        return await _prompts.ShowAsync(unlock: false, OtherPromptAllowed, () => _auth.GetActiveAsync(ids), async active =>
         {
-            Kind = PromptKind.Admin,
-            Heading = Loc.T("Prompt_RegistrarHeading"),
-            SubHeading = why,
-            Reason = why,
-            Initials = "••",
-            Methods = methods,
-            PreferredMethod = methods.FirstOrDefault(m => m.Id == "windows")?.Id,
-            DefaultUser = "",
-            TimeoutSeconds = 60,
-            Verify = (p, r, _) => VerifyRegistrarAsync(p, r, link),
-            ExternalFlowChanged = SetExternalFlow,
-        };
-        // Sicherheitsschlüssel für Registrar nur aus diesem Dialog (der Windows-Sicherheitsdialog zeigt den Zweck nicht)
-        using (FidoGate?.Open(FidoPurpose.Registrar))
-            return await RunPrompt(req);
+            var methods = active.Where(m => m.Id is "windows" or "entra" or FidoProtocol.MethodId).ToList();
+            var req = new PromptRequest
+            {
+                Kind = PromptKind.Admin,
+                Heading = Loc.T("Prompt_RegistrarHeading"),
+                SubHeading = why,
+                Reason = why,
+                Initials = "••",
+                Methods = methods,
+                PreferredMethod = methods.FirstOrDefault(m => m.Id == "windows")?.Id,
+                DefaultUser = "",
+                TimeoutSeconds = 60,
+                Verify = (p, r, _) => VerifyRegistrarAsync(p, r, link),
+                ExternalFlowChanged = SetExternalFlow,
+            };
+            // Sicherheitsschlüssel für Registrar nur aus diesem Dialog (der Windows-Sicherheitsdialog zeigt den Zweck nicht)
+            using (FidoGate?.Open(FidoPurpose.Registrar))
+                return await RunPrompt(req);
+        });
     }
 
     /// <summary>Anmeldung der registrierenden Person: immer durch den Dienst geprüft (Zweck „registrar“).</summary>

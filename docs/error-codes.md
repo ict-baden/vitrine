@@ -131,7 +131,7 @@ Format: `{"ok":false,"code":"VIT-0203","error":"'reason' is missing"}`.
 | `VIT-0203` | 'reason' is missing | `authenticate`/`sign` without a non-empty `reason`. | Always send a reason. |
 | `VIT-0204` | Unknown command '{cmd}' | `cmd` is missing or not one of `status`, `lock`, `settings`, `authenticate`, `sign`, `subscribe`. | Check the command name. |
 | `VIT-0205` | Interface is disabled | `Integration.PipeEnabled` is off; only `lock` and `settings` work. | Switch the interface on (Settings › Integration & scripts, or policy "Local pipe API"). |
-| `VIT-0206` | Cancelled or failed | No signature: the dialog was cancelled or timed out, or another dialog was already open. | Ask the user to try again; check the audit log for `SignatureFailed` entries with their codes. |
+| `VIT-0206` | Cancelled or failed | No signature: the dialog was cancelled or timed out, another dialog was already open or being prepared, or the workstation was locked before the dialog appeared. | Ask the user to try again; check the audit log for `SignatureFailed` entries with their codes. |
 | `VIT-0207` | Request longer than 16384 characters | The request line exceeds 16,384 characters; Vitrine closes the connection. | Shorten the request. |
 | `VIT-0208` | '{field}' is longer than 500 characters | `reason`, `meaning`, `requester` or `trigger` is longer than 500 characters. | Shorten the field. |
 | `VIT-0209` | Workstation is locked | `authenticate` or `sign` while the workstation is locked; no dialog opens. | Ask again after unlocking. |

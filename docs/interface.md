@@ -162,8 +162,9 @@ service (e.g. VIT-0311, VIT-0313) are answered with their code as well.
 
 **Good to know:**
 
-- If a dialog is already open (unlock, administrator or another signature), the request is answered at once with
-  VIT-0206 and **no** audit entry is written.
+- If a dialog is already open or about to open (unlock, administrator or another signature), the request is answered at
+  once with VIT-0206 and **no** audit entry is written. The same goes for a request whose dialog has not appeared yet
+  when the workstation locks.
 - While the workstation is locked, `authenticate`/`sign` is refused at once with
   `{"ok":false,"code":"VIT-0209","error":"Workstation is locked"}`; no dialog opens and no audit entry is written.
 - The dialog shows "Requested by *requester* · *process* (PID *n*)", e.g. "Requested by LIMS · lims.exe (PID 1234)".
