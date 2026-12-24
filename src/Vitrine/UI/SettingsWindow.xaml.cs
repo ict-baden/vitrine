@@ -64,6 +64,7 @@ public partial class SettingsWindow : Window, IThemedWindow
     private readonly FidoAdministration _fido;
     // Sprache dieses Fensters. Nach einem Wechsel gilt für neue Texte schon die andere, hier steht der Zeitplan noch in dieser
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+    private readonly string _language = CultureInfo.CurrentUICulture.Name;
     private bool _closeNow;
     private bool _asking;
 
@@ -192,6 +193,12 @@ public partial class SettingsWindow : Window, IThemedWindow
     /// <summary>Speichern mit Adminrechten läuft, oder die Frage nach ungespeicherten Änderungen steht offen.</summary>
     internal bool Busy => _saving || _asking;
 
+    /// <summary>Speichern mit Adminrechten läuft.</summary>
+    internal bool Saving => _saving;
+
+    /// <summary>Die App hat inzwischen eine andere Sprache als dieses Fenster.</summary>
+    internal bool LanguageOutdated => _language != CultureInfo.CurrentUICulture.Name;
+
     private bool HasChanges => Serialize(_edit) != _savedJson || ScheduleBox.Text.Trim() != ScheduleText(_edit.Lock.Schedule).Trim();
 
     /// <summary>Gingen beim Schließen jetzt Änderungen verloren?</summary>
@@ -289,8 +296,37 @@ public partial class SettingsWindow : Window, IThemedWindow
     {
         Show(Clone(_store.Editable));
         _savedJson = Serialize(_edit);
+        _changedOutside = false;
         RefreshOverview();
     }
+
+    /// <summary>Konfiguration hat sich außerhalb geändert, während hier ungespeicherte Änderungen stehen (Fußleiste).</summary>
+    private bool _changedOutside;
+
+    /// <summary>
+    /// Die Konfiguration wurde neu geladen, weil sie sich außerhalb dieses Fensters geändert hat. Ungespeicherte Änderungen bleiben,
+    /// auch gerade getippter Text; alles andere zeigt den neuen Stand – sonst nähme das nächste Speichern die fremde Änderung zurück.
+    /// </summary>
+    internal void ConfigReloaded()
+    {
+        if (_closed.IsCancellationRequested) return;
+        var saved = Serialize(_store.Editable);
+        // Meist sind es nur Richtlinien: Dann die Felder gar nicht anfassen
+        if (saved != _savedJson)
+        {
+            var draft = TakeDraft();
+            var before = JsonSerializer.Deserialize<VitrineConfig>(_savedJson, ConfigStore.Json)!;
+            Restore(draft with { Edit = ConfigDiff.Rebase(before, draft.Edit, _store.Editable), SavedJson = saved });
+        }
+        MarkManaged();
+        RefreshOverview();
+        if (_access == SettingsAccess.AuditOnly) return;
+        _changedOutside = HasChanges;
+        if (_changedOutside) ShowFooter("\uE7C3", UnsavedText);
+        else ShowFooter("\uE72C", Loc.T("Footer_ConfigReloaded"));
+    }
+
+    private string UnsavedText => _changedOutside ? Loc.T("Footer_ConfigReloadedUnsaved") : Loc.T("Footer_Unsaved");
 
     private void Show(VitrineConfig edit)
     {
@@ -343,19 +379,27 @@ public partial class SettingsWindow : Window, IThemedWindow
     {
         if (_access != SettingsAccess.Full || _saving) return false;
         if (!ApplyUiOnlyFields()) return false;
+        // Seit dem letzten Laden von außen geändert: zuerst übernehmen, siehe ConfigReloaded
+        if (_store.Fingerprint().DiffersFrom(_store.LoadedFingerprint))
+        {
+            _lock.ReloadConfig();
+            ConfigReloaded();
+        }
         // Regeln, nach denen niemand mehr entsperren kann (VIT-0018): nicht ohne Rückfrage
         var effective = _store.WithPolicies(_edit);
         if (LockScreenMethods.Warnings(effective.Unlock, EntraIdProvider.OnLockScreen(effective.Entra)).Find(w => w.Code == ErrorCodes.NobodyMayUnlock) is { } nobody &&
             MessageBox.Show(this, $"{nobody.Message}\n\n{Loc.T("Settings_SaveAnyway")}", AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return false;
         // Unterschied zum gespeicherten Stand (Geheimnisse maskiert) und ggf. Begründung – beides kommt ins Protokoll
-        var changes = ConfigDiff.Compute(System.Text.Json.Nodes.JsonNode.Parse(_savedJson)!.AsObject(),
+        IReadOnlyList<ConfigChange> Changes() => ConfigDiff.Compute(System.Text.Json.Nodes.JsonNode.Parse(_savedJson)!.AsObject(),
             JsonSerializer.SerializeToNode(_edit, ConfigStore.Json)!.AsObject());
+        var changes = Changes();
         string? reason = null;
         if (_store.Current.Security.ReasonRequiredForConfigChanges || _edit.Security.ReasonRequiredForConfigChanges)
         {
             reason = ReasonDialog.Ask(this, Reasons.EffectiveMinLength(_store.Current.Security.ReasonMinLength), changes);
             if (reason is null) return false;
+            changes = Changes(); // während der Frage kann neu geladen worden sein
         }
         // Wer jetzt speichert; bis zur UAC-Bestätigung kann gesperrt und von jemand anderem entsperrt werden
         var by = _operator;
@@ -380,7 +424,7 @@ public partial class SettingsWindow : Window, IThemedWindow
         try
         {
             var exit = await ElevatedSave.RunAsync(System.Text.Encoding.UTF8.GetBytes(Serialize(_edit)), ElevatedSave.Apply, SetSaving);
-            _store.Load();
+            _lock.ReloadConfig(saved: changes);
             // Der Prozess mit Adminrechten meldet Fehler selbst (Meldungsfenster); hier nicht „Gespeichert“ anzeigen
             if (exit == 0)
             {
@@ -463,8 +507,8 @@ public partial class SettingsWindow : Window, IThemedWindow
     {
         if (!IsLoaded || _saving) return;
         var dirty = HasChanges;
-        if (dirty) ShowFooter("\uE7C3", Loc.T("Footer_Unsaved"));
-        else if (FooterText.Text == Loc.T("Footer_Unsaved")) ShowFooter("\uE73E", Loc.T("Footer_AllSaved"));
+        if (dirty) ShowFooter("\uE7C3", UnsavedText);
+        else if (FooterText.Text == UnsavedText) ShowFooter("\uE73E", Loc.T("Footer_AllSaved"));
         SaveButton.IsEnabled = dirty;
     }
 
@@ -1045,10 +1089,9 @@ public partial class SettingsWindow : Window, IThemedWindow
 
     private void ReloadPolicy_Click(object sender, RoutedEventArgs e)
     {
-        _store.Load();
-        LoadFromStore();
-        MarkManaged();
-        ShowFooter("\uE72C", Loc.F("Footer_Reloaded", _store.ManagedPaths.Count));
+        _lock.ReloadConfig();
+        ConfigReloaded();
+        if (!_changedOutside) ShowFooter("\uE72C", Loc.F("Footer_Reloaded", _store.ManagedPaths.Count));
         _afterReload();
     }
 }

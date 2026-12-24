@@ -121,8 +121,12 @@ asks for a reason (at least `Security.ReasonMinLength` characters). Without a re
 applies when it is on in the current configuration **or** in the one being saved.
 
 The comparison is made on the JSON of the configuration that the settings window saves (defaults plus device file,
-without policies and without the per-user file). Values set by policy are not part of it; changes to policies are
-recorded by your Group Policy or Intune change management.
+without policies and without the per-user file). Values set by policy are not part of it.
+
+Changes that come from outside – a new policy, a device file from software distribution, settings saved in another
+session – are recorded since 1.0.1 by every running Vitrine that takes them over: `Configuration reloaded: <n> change(s)`
+with the values in force before and after, without `Actor` and `reason`. Who changed a policy and why is recorded by your
+Group Policy or Intune change management.
 
 ## Responsible person
 

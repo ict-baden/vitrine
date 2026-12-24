@@ -220,7 +220,7 @@ Which values exist, which are in the template and how they map to the registry: 
 | Audit | *Network copy* | `\\fileserver\audit$\Vitrine` |
 | Appearance | *Language of the user interface* | only if every user must see the same language |
 
-Vitrine reads policies at start, after saving the settings and on *Reload policies* (Settings › About) – not automatically after a Group Policy refresh.
+Since 1.0.1 a running Vitrine applies changed policies by itself, also while locked, at most about 70 seconds after Windows has received them; up to 0.5.1 only at its next start. So a policy that locks people out can be corrected from a distance. What is only read at the next start: [Settings › When settings are read](settings.md#layers-and-precedence).
 
 ## Security keys in Active Directory
 
@@ -334,7 +334,7 @@ Builds up to October 2026 carried the version **1.0.0** (CI builds `1.0.0-ci.N`)
 | Unlocking with Microsoft is not offered; only the Windows password is offered (VIT-0016, VIT-0190) | The Microsoft Edge WebView2 Runtime is missing and the broker is not used (up to 0.3.0: every configuration without the broker) | Install the WebView2 Runtime – [Entra ID › When Microsoft is not offered for unlocking](entra-id.md#when-microsoft-is-not-offered-for-unlocking) |
 | Microsoft sign-in fails after the update with an `AADSTS` error about the redirect URI | The app registration has only `http://localhost`; the broker uses `ms-appx-web://microsoft.aad.brokerplugin/<application ID>` | Add that redirect URI under *Mobile and desktop applications* – [Entra ID › App registration](entra-id.md#app-registration) |
 | Nobody can unlock, *VIT-0141* (Microsoft not offered) | `Unlock.AllowedDomains` only has UPN suffixes such as `contoso.com`, Windows reports `CONTOSO\name` (VIT-0017) | Add `CONTOSO` to the list – [Entra ID › When Microsoft is not offered for unlocking](entra-id.md#when-microsoft-is-not-offered-for-unlocking) |
-| A Group Policy change does not arrive | Policies are read at start and after saving only | Settings › About › *Reload policies*, or restart Vitrine |
+| A Group Policy change does not arrive | Windows has not fetched the policy yet; the setting is only read at the next start ([Settings](settings.md#layers-and-precedence)); or a version up to 0.5.1, which reads policies only at start | `gpupdate`, then wait about a minute: the audit log shows `Configuration reloaded: …`. Otherwise Settings › About › *Reload policies*, or restart Vitrine |
 | *Configuration has errors* with VIT-0012, settings from `config.json` have no effect | The device file, its folder or `%ProgramData%\ICT-Baden` can be changed by standard users – e.g. a user created the folder or copied the file | Save the settings once as administrator (confirm the UAC prompt); this secures the folders and the file – [Settings › File locations](settings.md#file-locations) |
 | A plugin is missing, *Plugin not loaded* with VIT-0013 | The plugin is not in a protected folder (e.g. single exe in a user folder) | Install with the MSI and put the plugin into `%ProgramFiles%\Vitrine\Plugins` – [Plugins](plugins.md) |
 | Users can overwrite or shorten audit log files | Log folder set up by an earlier build | Reinstall the MSI or run `deploy\install.ps1` again – [Folder permissions](#folder-permissions) |

@@ -29,7 +29,13 @@ flowchart LR
 
 When values come from the old policy key, the *Overview* page shows **Old policy path in use**; when the device file is read from the old folder, it shows **Configuration still in the old folder**. See [Installation › Upgrading](installation.md#upgrading-from-earlier-builds-100-and-older).
 
-**When settings are read:** at start, after *Save* in the settings window, and on *Reload policies* (Settings › About). A Group Policy refresh alone does not reach a running Vitrine.
+**When settings are read:** at start, after *Save* in the settings window, on *Reload policies* (Settings › About) and, since 1.0.1, **by itself when policies, the device file or an allowed user file change** – also while the workstation is locked.
+
+- Vitrine looks every minute and applies a change as soon as it reads the same twice, 5 seconds apart, because Windows writes policies value by value: at most about 70 seconds after the policy has arrived on the device. Until 0.5.1 a changed policy reached a running Vitrine only at its next start. How often Windows itself fetches policies is up to Group Policy or Intune.
+- While locked, the new unlock rules apply at once, new sign-in methods from the next time the dialog opens. The overlays are drawn again if their appearance, the hotkey or the way to open the dialog has changed – not underneath an open dialog, but when it is closed.
+- A source that cannot be read at the moment counts as unchanged. A broken device file changes no rule ([config.json](#configjson)).
+- Every change that has an effect is recorded once per running Vitrine as `ConfigChanged` without a person ([Audit log](audit-log.md#events)). Changes made while Vitrine is not running are not recorded.
+- **Not before the next start of Vitrine:** `Lock.LockOnStartup`, plugins (`Integration.LoadPlugins`, a plugin added to `Unlock.Methods`) and, without the service, `Security.Watchdog`. **From the next lock:** `Lock.Mode`, `Lock.KeepAwake`. **After a restart of the service:** `Fido.Store`.
 
 ## File locations
 
@@ -66,13 +72,13 @@ After an installation with MSI or `install.ps1`, only administrators can write t
   ignored, reported as `VIT-0015`, and the default applies; the same goes for `null` inside a list.
 - **While Vitrine or the service is running**, a device file that cannot be read (held open by another program – retried
   for half a second –, half written, or with one of the errors below) does not change the rules in force: the **last valid
-  version** stays in use, and *Overview* shows `VIT-0001` with that note. The service reads the file every minute. The
-  defaults apply only if there is no valid version yet (after a start), if the file was deleted, or if it is no longer
-  protected (VIT-0012).
+  version** stays in use, and *Overview* shows `VIT-0001` with that note. Vitrine and the service look at the file every
+  minute. The defaults apply only if there is no valid version yet (after a start), if the file was deleted, or if it is
+  no longer protected (VIT-0012).
 - **Syntax errors** (or a file that is not a JSON object, or a name that appears twice in the same section): the file is skipped, the other layers still apply, and *Overview* shows *Configuration has errors* with `VIT-0001` and the file name.
 - **Wrong value types or unknown enum names** (e.g. `"IdleMinutes": "ten"` or `"FailureAction": "Lock"`): the whole file is skipped like a syntax error – the other layers and all policies still apply – and *Overview* shows *Configuration has errors* with `VIT-0001`. Check files before distributing them; `Vitrine.exe --apply-config <file>` refuses such a file (VIT-0008).
 
-**Saving in the settings window** writes only the values that do not come from policies – defaults and device file, never the user file – atomically, to `%ProgramData%\ICT-Baden\Vitrine\config.json`. Without write access Vitrine starts itself elevated as `Vitrine.exe --apply-config <temp file> --sha256 <checksum>`; the elevated process writes only if the temporary file still has that checksum (otherwise VIT-0014), checks the JSON and saves it. If the elevated save fails, the settings window shows *Saving failed* (VIT-0006) instead of *Saved* – [Command line](command-line.md#--apply-config-file-internal). Every save is recorded as `ConfigChanged` in the audit log. The device file stores all settings, not only differences – remove what you do not need before using a saved file as a template.
+**Saving in the settings window** writes only the values that do not come from policies – defaults and device file, never the user file – atomically, to `%ProgramData%\ICT-Baden\Vitrine\config.json`. Without write access Vitrine starts itself elevated as `Vitrine.exe --apply-config <temp file> --sha256 <checksum>`; the elevated process writes only if the temporary file still has that checksum (otherwise VIT-0014), checks the JSON and saves it. If the elevated save fails, the settings window shows *Saving failed* (VIT-0006) instead of *Saved* – [Command line](command-line.md#--apply-config-file-internal). Every save is recorded as `ConfigChanged` in the audit log. If the configuration has changed in the meantime (policy, another session, software distribution), your unsaved changes stay and the rest of the window shows the new values, so saving does not undo the other change. The device file stores all settings, not only differences – remove what you do not need before using a saved file as a template.
 
 ## Policies and the registry
 

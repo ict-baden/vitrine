@@ -337,6 +337,12 @@
   <data name="Footer_AllSaved" xml:space="preserve">
     <value>All changes saved</value>
   </data>
+  <data name="Footer_ConfigReloaded" xml:space="preserve">
+    <value>Changed policies or device configuration applied</value>
+  </data>
+  <data name="Footer_ConfigReloadedUnsaved" xml:space="preserve">
+    <value>Policies or device configuration changed. Your changes are not saved yet.</value>
+  </data>
   <data name="Footer_Discard" xml:space="preserve">
     <value>Discard</value>
   </data>

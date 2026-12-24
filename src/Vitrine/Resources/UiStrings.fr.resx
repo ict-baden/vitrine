@@ -338,6 +338,12 @@
   <data name="Footer_AllSaved" xml:space="preserve">
     <value>Toutes les modifications sont enregistrées</value>
   </data>
+  <data name="Footer_ConfigReloaded" xml:space="preserve">
+    <value>Changements de stratégie ou de configuration de l'appareil appliqués</value>
+  </data>
+  <data name="Footer_ConfigReloadedUnsaved" xml:space="preserve">
+    <value>Stratégies ou configuration de l'appareil modifiées. Vos modifications ne sont pas encore enregistrées.</value>
+  </data>
   <data name="Footer_Discard" xml:space="preserve">
     <value>Ignorer</value>
   </data>

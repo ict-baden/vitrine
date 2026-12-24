@@ -20,7 +20,7 @@ namespace Vitrine.Tests.Windows;
 [Collection(WpfCollection.Name)]
 public sealed class SettingsWindowTests
 {
-    private sealed class Setup : IDisposable
+    private sealed class Setup : IDisposable, IPolicySource
     {
         private readonly TempDir _dir = new();
         private readonly LockController _lock;
@@ -34,7 +34,7 @@ public sealed class SettingsWindowTests
         public Setup()
         {
             WpfHost.UseAppResources();
-            Store = new ConfigStore(new ConfigFiles(_dir.File("config.json"), _dir.File("none.json"), _dir.File("user.json"), _dir.File("none-user.json")), []);
+            Store = new ConfigStore(new ConfigFiles(_dir.File("config.json"), _dir.File("none.json"), _dir.File("user.json"), _dir.File("none-user.json")), [this]);
             var cfg = new VitrineConfig();
             cfg.Audit.Directory = _dir.File("logs");
             cfg.Audit.EventLog = false;
@@ -56,6 +56,32 @@ public sealed class SettingsWindowTests
         }
 
         public int Closed { get; private set; }
+
+        public LockController Lock => _lock;
+
+        // Richtlinien (Attrappe): Pfad wie „Lock.IdleMinutes“ → Wert
+        public Dictionary<string, object> Policy { get; } = [];
+        public string Name => "HKLM";
+        public IReadOnlyDictionary<string, object> ReadSection(string section) =>
+            Policy.Where(p => p.Key.StartsWith(section + ".", StringComparison.Ordinal)).ToDictionary(p => p.Key[(section.Length + 1)..], p => p.Value);
+
+        /// <summary>Gerätekonfiguration, die jemand anderes schreibt (andere Sitzung, Softwareverteilung).</summary>
+        public void WriteDevice(Action<VitrineConfig> change)
+        {
+            var cfg = ConfigStore.Validate(File.ReadAllText(Store.MachineFile));
+            change(cfg);
+            File.WriteAllText(Store.MachineFile, System.Text.Json.JsonSerializer.Serialize(cfg, ConfigStore.Json));
+        }
+
+        /// <summary>Wie die App nach einer Meldung des ConfigWatcher.</summary>
+        public async Task ReloadAsync(SettingsWindow? w = null)
+        {
+            _lock.ReloadConfig();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            w?.ConfigReloaded();
+        }
+
+        public List<AuditEntry> Log() => _audit.CurrentFile() is { } file ? File.ReadLines(file).Select(l => AuditLog.Parse(l)!).ToList() : [];
 
         /// <summary>
         /// Den LockController nicht freigeben: Er räumt dabei Win+L und die Strg+Alt+Entf-Werte des angemeldeten Benutzers auf – auch
@@ -246,6 +272,105 @@ public sealed class SettingsWindowTests
         Assert.Same(test, await Task.WhenAny(test, Task.Delay(TimeSpan.FromSeconds(60))));
         await test;
     }
+
+    [Fact]
+    public Task Neue_Richtlinie_laesst_ungespeicherte_Aenderungen_stehen() => WpfHost.RunAsync(async () =>
+    {
+        using var _ = new UiCulture("en");
+        using var setup = new Setup();
+        var w = setup.Open(UnsavedChoice.Discard);
+        var edit = Edit(w);
+        edit.Lock.IdleMinutes = 17;
+        w.ScheduleBox.Text = "18:00@Mo-Fx"; // noch nicht fertig getippt
+        setup.Policy["Security.ExitRequiresAdmin"] = 0;
+        await setup.ReloadAsync(w);
+
+        Assert.False(setup.Store.Current.Security.ExitRequiresAdmin);
+        Assert.Same(edit, Edit(w)); // Felder nicht angefasst
+        Assert.Equal(17, edit.Lock.IdleMinutes);
+        Assert.Equal("18:00@Mo-Fx", w.ScheduleBox.Text);
+        Assert.True(Card(w, "Security.ExitRequiresAdmin").IsManaged);
+        Assert.False(Card(w, "Lock.IdleMinutes").IsManaged);
+        Assert.StartsWith("Policies or device configuration changed.", w.FooterText.Text, StringComparison.Ordinal);
+        Assert.True(w.MustAsk);
+        // Richtlinie wieder weg
+        setup.Policy.Clear();
+        await setup.ReloadAsync(w);
+        Assert.False(Card(w, "Security.ExitRequiresAdmin").IsManaged);
+        w.CloseNow();
+    });
+
+    [Fact]
+    public Task Fremde_Aenderung_kommt_dazu_und_wird_beim_Speichern_nicht_zurueckgenommen() => WpfHost.RunAsync(async () =>
+    {
+        using var setup = new Setup();
+        var w = setup.Open(UnsavedChoice.Save);
+        Edit(w).Lock.IdleMinutes = 17;
+        w.ScheduleBox.Text = "07:30";
+        setup.WriteDevice(c => { c.Unlock.AllowedGroups = ["LAB\\QA"]; c.Lock.IdleMinutes = 3; });
+        await setup.ReloadAsync(w);
+        Assert.Equal(["LAB\\QA"], Edit(w).Unlock.AllowedGroups);
+        Assert.Equal(17, Edit(w).Lock.IdleMinutes); // beide geändert: die eigene steht noch da
+        Assert.Equal("07:30", w.ScheduleBox.Text);
+
+        // Noch eine, die beim Speichern noch niemand bemerkt hat
+        setup.WriteDevice(c => c.Appearance.Message = "Messung läuft");
+        Assert.True(await w.TryCloseAsync());
+        var saved = setup.Store.Editable;
+        Assert.Equal((17, "07:30", "Messung läuft"), (saved.Lock.IdleMinutes, saved.Lock.Schedule.Single().Time, saved.Appearance.Message));
+        Assert.Equal(["LAB\\QA"], saved.Unlock.AllowedGroups);
+
+        // Protokoll: zwei Übernahmen ohne Person, danach nur die eigenen Änderungen mit Person
+        var log = setup.Log().Where(e => e.Event == AuditEventType.ConfigChanged).ToList();
+        Assert.Equal(["Configuration reloaded: 2 change(s)", "Configuration reloaded: 1 change(s)", "Settings saved: 2 change(s)"], log.Select(e => e.Detail));
+        Assert.Equal([true, true, false], log.Select(e => e.Actor is null));
+        Assert.Equal("3 -> 17", log[2].Data!["Lock.IdleMinutes"]);
+        Assert.Equal("(not set) -> Messung läuft", log[1].Data!["Appearance.Message"]);
+    });
+
+    [Fact]
+    public Task Ohne_eigene_Aenderung_zeigen_die_Einstellungen_den_neuen_Stand() => WpfHost.RunAsync(async () =>
+    {
+        using var _ = new UiCulture("en");
+        using var setup = new Setup();
+        var w = setup.Open(); // Abbrechen: Eine Frage ließe das Fenster offen
+        setup.WriteDevice(c => c.Lock.IdleMinutes = 3);
+        await setup.ReloadAsync(w);
+        Assert.Equal(3, Edit(w).Lock.IdleMinutes);
+        Assert.Equal("Changed policies or device configuration applied", w.FooterText.Text);
+        await CloseAsync(w);
+        Assert.Equal(1, setup.Closed);
+    });
+
+    [Fact]
+    public Task Jede_Aenderung_steht_genau_einmal_im_Protokoll() => WpfHost.RunAsync(async () =>
+    {
+        using var setup = new Setup();
+        var before = setup.Log().Count;
+        await setup.ReloadAsync();
+        Assert.Equal(before, setup.Log().Count);
+
+        setup.Policy["Unlock.PinHash"] = "pbkdf2-sha256$600000$c2FsdA==$aGFzaA==";
+        await setup.ReloadAsync();
+        await setup.ReloadAsync();
+        var e = Assert.Single(setup.Log().Skip(before));
+        Assert.Equal((AuditEventType.ConfigChanged, null, "Configuration reloaded: 1 change(s)"), (e.Event, e.Actor, e.Detail));
+        Assert.Equal("(not set) -> (hidden)", e.Data!["Unlock.PinHash"]);
+
+        // Auch das Aus- und Einschalten des Protokolls selbst
+        setup.Policy["Audit.Enabled"] = 0;
+        await setup.ReloadAsync();
+        setup.Policy["Lock.IdleMinutes"] = 5;
+        await setup.ReloadAsync();
+        setup.Policy["Audit.Enabled"] = 1;
+        await setup.ReloadAsync();
+        Assert.Equal(["true -> false", "false -> true"], setup.Log().Skip(before + 1).Select(x => x.Data!["Audit.Enabled"]));
+    });
+
+    private static SettingCard Card(DependencyObject root, string path) => Cards(root).Single(c => c.PolicyPath == path);
+
+    private static IEnumerable<SettingCard> Cards(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
+        .SelectMany(c => (c is SettingCard card ? new[] { card } : []).Concat(Cards(c)));
 
     private static IEnumerable<TextBox> Boxes(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
         .SelectMany(c => c is TextBox box ? [box] : Boxes(c));

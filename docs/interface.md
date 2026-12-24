@@ -217,7 +217,7 @@ stream; it can subscribe again, and a gap in `seq` shows that it missed entries 
 
 | Sent | Not sent |
 |---|---|
-| `Locked` (only with `Audit.LogLockState`), `PromptShown`, `Unlocked`, `UnlockFailed`, `UnlockDenied`, `FailureActionTriggered`, `SignatureGranted`, `SignatureFailed`, `ConfigChanged` (settings saved, administrator approvals), `Error` entries of the lock logic | `AppStarted`, `AppStopped`, unexpected errors (VIT-0010) |
+| `Locked` (only with `Audit.LogLockState`), `PromptShown`, `Unlocked`, `UnlockFailed`, `UnlockDenied`, `FailureActionTriggered`, `SignatureGranted`, `SignatureFailed`, `ConfigChanged` (settings saved, changed configuration taken over, administrator approvals), `Error` entries of the lock logic | `AppStarted`, `AppStopped`, unexpected errors (VIT-0010) |
 
 With `Audit.Enabled = false`, events are still sent, with `seq` 0 and `hash` `null`.
 

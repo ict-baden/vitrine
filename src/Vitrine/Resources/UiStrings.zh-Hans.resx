@@ -338,6 +338,12 @@
   <data name="Footer_AllSaved" xml:space="preserve">
     <value>所有更改均已保存</value>
   </data>
+  <data name="Footer_ConfigReloaded" xml:space="preserve">
+    <value>已应用更改后的策略或设备配置</value>
+  </data>
+  <data name="Footer_ConfigReloadedUnsaved" xml:space="preserve">
+    <value>策略或设备配置已更改。您的更改尚未保存。</value>
+  </data>
   <data name="Footer_Discard" xml:space="preserve">
     <value>放弃</value>
   </data>

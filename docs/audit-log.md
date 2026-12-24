@@ -122,7 +122,7 @@ Vitrine does this before it sends the entry, the service again before it writes 
 | `FailureActionTriggered` | the action after too many failed attempts | `5 failed attempts -> LogOff` |
 | `SignatureGranted` | electronic signature given | `<reason> – <meaning>` |
 | `SignatureFailed` | one failed or refused attempt in the signature dialog (with code), and once more when the dialog closes without a signature | the error code, or `Cancelled: <reason>` |
-| `ConfigChanged` | settings saved, or an administrator confirmed an action | `Settings saved: <n> change(s)` (since 0.5.0; `Data`: one key per changed setting with `old -> new`, `changes`, `reason`), `Administrator approval: open settings`, `Administrator approval: exit Vitrine` (`Data`: `roles`, `reason`) |
+| `ConfigChanged` | settings saved, a changed configuration taken over, or an administrator confirmed an action | `Settings saved: <n> change(s)` (since 0.5.0; `Data`: one key per changed setting with `old -> new`, `changes`, `reason`), `Configuration reloaded: <n> change(s)` (since 1.0.1; policy, device file or user file changed outside this Vitrine; same `Data` without `reason`), `Administrator approval: open settings`, `Administrator approval: exit Vitrine` (`Data`: `roles`, `reason`) |
 | `Error` | an error that Vitrine caught | e.g. `VIT-0010 <exception>`, `Overlay: …`, `Ctrl+Alt+Del restrictions: …` |
 | `ServiceStarted` | the service started (user `SYSTEM`) | `Version …`, `supervision off` with `SERVICE=0`, `locked before the service stopped: session 2` when it restarts Vitrine locked there |
 | `ServiceStopped` | the service stopped | –, or `Windows shutdown` |
@@ -160,6 +160,10 @@ Notes on `Actor`:
   confirmation was needed, otherwise the person who confirmed (before 0.5.0 always the session user). The changed values
   are in `Data` (secrets as `(hidden)`), see [Configuration changes with reason](roles-and-governance.md#configuration-changes-with-reason).
   Switching "Start with Windows" on or off is not logged.
+- `ConfigChanged` "Configuration reloaded": empty – Vitrine sees that the configuration has changed, not who did it. Each
+  running Vitrine records what changed for its session, so a change saved in the settings of one session appears there
+  as "Settings saved" and in the other sessions as "Configuration reloaded". Changes made while Vitrine is not running are
+  not recorded.
 - `UnlockBypass`, `ResponsibilityChanged`: the account that signed in, like `Unlocked`.
 
 `PromptClosed` exists in the list of event types (event ID 1004) but is never written.

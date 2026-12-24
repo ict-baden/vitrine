@@ -38,6 +38,7 @@ public partial class App : Application
     private AboutWindow? _about;
     private bool _exiting;
     private DispatcherTimer? _serviceRetry;
+    private ConfigWatcher? _configWatcher;
     private readonly HashSet<string> _unlockSetupReported = new(StringComparer.Ordinal);
     private bool _cleanedUp;
 
@@ -224,6 +225,11 @@ public partial class App : Application
             _sessionEndBlocked = false;
         };
 
+        // Konnten die Einstellungen während der Sperre nicht in der neuen Sprache aufgehen (geänderte Richtlinie): jetzt
+        _lock.StatusChanged += s => { if (s == LockStatus.Unlocked) Dispatcher.BeginInvoke(RefreshSettingsLanguage); };
+        _configWatcher = new ConfigWatcher(_store.Fingerprint, () => _store.LoadedFingerprint, () => Dispatcher.BeginInvoke(ApplyChangedConfig));
+        _configWatcher.Start();
+
         if (wantLock || cfg.Lock.LockOnStartup) _lock.Lock(screensaver ? LockTriggers.Screensaver : LockTriggers.Startup);
         if (wantSettings) _ = OpenSettingsAsync();
         else if (!wantLock && !agent && !autostart && !cfg.Lock.LockOnStartup && !Autostart.IsEnabled)
@@ -259,18 +265,28 @@ public partial class App : Application
     /// <summary>Alles mit Text neu aufbauen (nach einem Sprachwechsel oder neu geladener Richtlinie).</summary>
     private void RefreshLanguage()
     {
-        _tray?.Dispose();
-        _tray = CreateTray();
-        UpdateTrayTooltip();
-        // Dieselbe Person, dieselbe Seite, ungespeicherte Änderungen bleiben. Nicht, während gespeichert oder gefragt wird, und nie
-        // über der Sperre: Dann behält das Fenster seine Sprache
-        if (_settings is { Busy: false } s && _lock.Status != LockStatus.Locked)
+        // Als Bildschirmschoner gibt es keins
+        if (_tray is not null)
         {
-            var draft = s.TakeDraft();
-            s.CloseNow();
-            ShowSettings(draft.Access, draft.Operator, page: null, draft);
+            _tray.Dispose();
+            _tray = CreateTray();
+            UpdateTrayTooltip();
         }
+        RefreshSettingsLanguage();
         if (_about is { } a) { a.Close(); OpenAbout(); }
+    }
+
+    /// <summary>
+    /// Offene Einstellungen in der jetzigen Sprache neu öffnen: dieselbe Person, dieselbe Seite, ungespeicherte Änderungen
+    /// bleiben. Nicht, während gespeichert oder gefragt wird, und nie über der Sperre: Dann behält das Fenster seine Sprache bis
+    /// zum Entsperren bzw. bis zum nächsten Speichern.
+    /// </summary>
+    private void RefreshSettingsLanguage()
+    {
+        if (_settings is not { Busy: false, LanguageOutdated: true } s || _lock.Status == LockStatus.Locked) return;
+        var draft = s.TakeDraft();
+        s.CloseNow();
+        ShowSettings(draft.Access, draft.Operator, page: null, draft);
     }
 
     public bool LanguageIsManaged => _store.IsManaged("Appearance.Language");
@@ -360,12 +376,27 @@ public partial class App : Application
         _settings.Activate();
     }
 
-    /// <summary>Nach „Richtlinien neu laden“: Sprache kann sich geändert haben.</summary>
+    /// <summary>Nach dem Speichern und Neuladen: Sprache kann sich geändert haben.</summary>
     private void ReloadAll()
     {
         var before = CultureInfo.CurrentUICulture.Name;
         ApplyLanguage();
         if (CultureInfo.CurrentUICulture.Name != before) RefreshLanguage();
+        else RefreshSettingsLanguage();
+    }
+
+    /// <summary>
+    /// Richtlinien oder Gerätekonfiguration haben sich geändert (<see cref="ConfigWatcher"/>), auch während der Sperre. Tastenkürzel,
+    /// Eingabesperre, Protokoll und Abdeckungen hängen an <see cref="ConfigStore.Changed"/>, Entsperr-Regeln gelten sofort.
+    /// </summary>
+    private void ApplyChangedConfig()
+    {
+        // Wird gerade gespeichert, lädt das Speichern selbst; hier stünde dieselbe Änderung noch einmal im Protokoll
+        if (_cleanedUp || _settings is { Saving: true }) return;
+        _lock.ReloadConfig();
+        ReloadAll();
+        // Nach allem, was an Changed hängt: Die Übersicht zeigt z. B., ob das neue Tastenkürzel frei ist
+        Dispatcher.BeginInvoke(() => _settings?.ConfigReloaded());
     }
 
     private async Task ExitAsync()
@@ -481,6 +512,7 @@ public partial class App : Application
         // Nach SessionEnding ruft OnExit noch einmal auf: nur einmal protokollieren und aufräumen
         if (_audit is null || _cleanedUp) return;
         _cleanedUp = true;
+        _configWatcher?.Dispose();
         // Abmelden: niemand mehr verantwortlich (nur im Speicher; die nächste Sitzung beginnt mit ihrem Benutzer)
         _lock?.Responsibility.Reset();
         try { _audit.Write(AuditEventType.AppStopped, detail: _exiting ? "Exit" : "Windows sign-out"); } catch { }

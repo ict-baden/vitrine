@@ -77,7 +77,7 @@ public sealed class LockController : IDisposable
         };
         SignInWindow.BrowserProcessChanged += pid => _blocker.SetWebViewBrowser(pid);
         _topmostTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(500) };
-        _topmostTimer.Tick += (_, _) => { HoldShield(); RefreshSinceText(); };
+        _topmostTimer.Tick += (_, _) => { HoldShield(); RefreshSinceText(); RefreshLockScreen(); };
         _desk = new DesktopLockSession(_desktop);
         // Gesperrt alle 250 ms, entsperrt jede Sekunde (nur ein liegen gebliebener Sperr-Desktop wird dann verlassen)
         _guardTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(250) };
@@ -168,6 +168,44 @@ public sealed class LockController : IDisposable
         _audit.Update(cfg.Audit);
         ServiceLink.Restrictions(cfg.Security.RestrictCtrlAltDel, cfg.Lock.ReplaceWinL);
         if (_serviceKnown) UpdateRestrictions();
+        _overlaysOutdated = Status == LockStatus.Locked && LockScreenLook.Of(cfg) != _overlayLook;
+        RefreshLockScreen();
+    }
+
+    /// <summary>
+    /// Konfiguration neu laden, weil sie sich außerhalb dieser Vitrine geändert hat (Richtlinie, andere Sitzung, Datei). Was sich
+    /// an den geltenden Werten geändert hat, steht danach einmal im Protokoll, ohne Person: Wer es war, weiß Vitrine nicht.
+    /// </summary>
+    /// <param name="saved">Selbst gespeicherte Änderungen; sie haben ihren eigenen Eintrag.</param>
+    public void ReloadConfig(IReadOnlyList<ConfigChange>? saved = null)
+    {
+        bool enabled = _audit.Enabled;
+        var changes = _store.Reload().Where(c => saved is null || saved.All(s => s.Path != c.Path)).ToList();
+        if (changes.Count == 0) return;
+        void Report() => Log(AuditEventType.ConfigChanged, detail: ConfigDiff.ReloadSummary(changes), data: ConfigDiff.ToAuditData(changes, null));
+        // ApplyConfig läuft erst nach diesem Aufruf: Auch das Abschalten des Protokolls steht so noch darin, das Einschalten
+        // erst danach
+        if (enabled) Report();
+        else _ui.BeginInvoke(Report);
+    }
+
+    // Womit die Abdeckungen aufgebaut wurden (LockScreenLook) und ob das noch gilt
+    private string _overlayLook = "";
+    private bool _overlaysOutdated;
+
+    /// <summary>
+    /// Neue Darstellung während der Sperre übernehmen. Nicht unter einem offenen Dialog: Dann holt es der Zeitgeber der Sperre
+    /// nach, sobald er zu ist.
+    /// </summary>
+    private void RefreshLockScreen()
+    {
+        if (!_overlaysOutdated || Status != LockStatus.Locked || PromptActive) return;
+        RebuildOverlays();
+        if (Cfg.Appearance.HideCursor) CursorHider.Hide();
+        else CursorHider.Show();
+        if (_desk.Engaged) ShowDesktopUi();
+        if (_desk.OnLockDesktop) StartPreview();
+        HoldShield();
     }
 
     /// <summary>
@@ -431,22 +469,36 @@ public sealed class LockController : IDisposable
 
     private void RebuildOverlays()
     {
-        foreach (var o in _overlays) o.Close();
+        var old = _overlays.ToList();
         _overlays.Clear();
-
-        var look = Cfg.Appearance.Clone();
-        if (_visualOverride is { } v) look.Visual = v;
-        var (title, hint) = OverlayTexts();
-        var monitors = Native.GetMonitors();
-        var numbers = ScreenMasks.NumberMonitors(monitors.Select(m => (ToPixel(m.Bounds), m.IsPrimary)).ToList());
-        for (int i = 0; i < monitors.Count; i++)
+        _overlayLook = LockScreenLook.Of(Cfg);
+        _overlaysOutdated = false;
+        try
         {
-            var w = new OverlayWindow(monitors[i], numbers[i], look, title, hint, RevealedOn);
-            w.Show();
-            _overlays.Add(w);
+            var look = Cfg.Appearance.Clone();
+            if (_visualOverride is { } v) look.Visual = v;
+            var (title, hint) = OverlayTexts();
+            var monitors = Native.GetMonitors();
+            var numbers = ScreenMasks.NumberMonitors(monitors.Select(m => (ToPixel(m.Bounds), m.IsPrimary)).ToList());
+            for (int i = 0; i < monitors.Count; i++)
+            {
+                var w = new OverlayWindow(monitors[i], numbers[i], look, title, hint, RevealedOn);
+                w.Show();
+                _overlays.Add(w);
+            }
+            // Neu aufgebaut (z. B. Bildschirme geändert) mitten in einer externen Anmeldung: dort bleiben sie durchlässig
+            ApplyShield();
         }
-        // Neu aufgebaut (z. B. Bildschirme geändert) mitten in einer externen Anmeldung: dort bleiben sie durchlässig
-        ApplyShield();
+        catch when (old.Count > 0)
+        {
+            // Dann lieber die alte Darstellung als ein offener Bildschirm
+            foreach (var o in _overlays) o.Close();
+            _overlays.Clear();
+            _overlays.AddRange(old);
+            throw;
+        }
+        // Die bisherigen erst weg, wenn die neuen gezeichnet sind: Sonst wäre ein verdeckter Bildschirm kurz offen
+        if (old.Count > 0) _ui.BeginInvoke(() => old.ForEach(o => o.Close()), DispatcherPriority.Background);
     }
 
     private static PixelRect ToPixel(Native.RECT r) => new(r.Left, r.Top, r.Right, r.Bottom);
