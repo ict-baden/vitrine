@@ -159,6 +159,20 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public void Actions_sind_auf_einen_Commit_festgelegt()
+    {
+        // Einen Tag (@v7) kann der Herausgeber oder ein Angreifer verschieben; der Bau-Job signiert, der Release-Job veröffentlicht
+        var uses = RepoPaths.Files(".github/workflows", "*.yml").SelectMany(File.ReadLines)
+            .Select(line => Regex.Match(line, @"^\s*(?:- )?uses:\s*(?<ref>\S+)(?<rest>.*)$")).Where(m => m.Success).ToList();
+        Assert.NotEmpty(uses);
+        var loose = uses.Where(m => !m.Groups["ref"].Value.StartsWith("./", StringComparison.Ordinal) &&
+            // Dahinter der Tag als Kommentar, den Dependabot mit anhebt
+            !(Regex.IsMatch(m.Groups["ref"].Value, "^[^@]+@[0-9a-f]{40}$") && Regex.IsMatch(m.Groups["rest"].Value, @"^ # v\d+\.\d+\.\d+\s*$")))
+            .Select(m => m.Value.Trim()).ToList();
+        Assert.True(loose.Count == 0, string.Join("\n", loose));
+    }
+
+    [Fact]
     public void Doku_nennt_Zahl_und_Revision_der_Richtlinien_wie_die_ADMX()
     {
         // Prüfung vom 2026-10-20: Doku sagte 46 Richtlinien und Revision 2.0, die ADMX hatte 52 und 2.1

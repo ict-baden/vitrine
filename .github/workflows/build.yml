@@ -10,6 +10,8 @@
 # Wie viel gebaut wird, entscheidet „gate“ (Richtlinie 04, „Wann die CI baut“): Pushs und PRs nur „portable“; „windows“,
 # „msi-test“ und „release“ nachts (nur wenn main neu ist), bei Tags, von Hand, mit [voll] in der Commit-Nachricht und bei
 # PRs mit Label voll-bauen oder Änderungen außerhalb von Vitrine.Core (FULL_PATHS). Reine Doku startet nichts.
+# Actions sind auf einen Commit festgelegt (Tag dahinter): Einen Tag kann der Herausgeber verschieben, und die Jobs hier
+# signieren und veröffentlichen. Dependabot hebt Commit und Tag gemeinsam an.
 name: Build
 
 on:
@@ -101,9 +103,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -125,7 +127,7 @@ jobs:
       - name: Testergebnisse
         if: always()
         continue-on-error: true # nur zur Fehlersuche
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Testergebnisse-linux
           path: TestResults/*.trx
@@ -147,9 +149,9 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       file: ${{ steps.version.outputs.file }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -196,7 +198,7 @@ jobs:
       - name: Testergebnisse
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Testergebnisse-windows
           path: TestResults/*.trx
@@ -244,7 +246,7 @@ jobs:
 
       - name: Screenshots als Artefakt
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Screenshots
           path: out/screenshots
@@ -254,7 +256,7 @@ jobs:
       # ---- Signieren der Programmdateien (vor dem Packen, damit ZIP und MSI signierte Dateien enthalten) ----
       - name: Bei Azure anmelden
         if: env.SIGN == 'true'
-        uses: azure/login@v3
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -262,7 +264,7 @@ jobs:
 
       - name: Exe signieren (framework)
         if: env.SIGN == 'true'
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
@@ -275,7 +277,7 @@ jobs:
 
       - name: Exe signieren (self-contained, für die MSI)
         if: env.SIGN == 'true'
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
@@ -288,7 +290,7 @@ jobs:
 
       - name: Exe signieren (Einzeldatei)
         if: env.SIGN == 'true'
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
@@ -349,7 +351,7 @@ jobs:
 
       - name: MSI signieren
         if: env.SIGN == 'true'
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
@@ -393,14 +395,14 @@ jobs:
         # Scheitert er beim ersten öffentlichen Lauf, darf das „latest“ nicht aufhalten – Warnung prüfen und nachziehen.
         if: github.event_name != 'pull_request' && !github.event.repository.private
         continue-on-error: true
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: 'dist/*'
 
       - name: Pakete an Installationstest und Release übergeben
         # Actions-Cache des Repos (eigener Speicher, nicht der geteilte Artefaktspeicher). Schlüssel je Lauf und Versuch;
         # beim erneuten Start nur der gescheiterten Jobs finden msi-test und release über restore-keys den letzten Versuch.
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             dist
@@ -412,7 +414,7 @@ jobs:
         # Zum Ausprobieren eines Pull Requests. Installationstest und Release nehmen die Pakete aus dem Cache, deshalb
         # darf das Hochladen scheitern (voller Artefaktspeicher).
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP }}-${{ steps.version.outputs.version }}
           path: dist/*
@@ -434,10 +436,10 @@ jobs:
       contents: read # auch: zuletzt veröffentlichte MSI laden
       statuses: write # Zwischenstand als Commit-Status, auch falls der Runner unterwegs ausfällt
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Pakete aus dem Bau-Job
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             dist
@@ -473,7 +475,7 @@ jobs:
       - name: MSI-Protokolle als Artefakt
         if: failure() || cancelled()
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: MSI-Protokolle
           path: out/msi-logs
@@ -491,10 +493,10 @@ jobs:
     permissions:
       contents: write # für die Releases
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Geprüfte Pakete
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             dist
