@@ -82,7 +82,7 @@
       <string id="Security_FailureAction_LogOff">Abmelden</string>
       <string id="Security_FailureAction_Shutdown">Herunterfahren</string>
       <string id="Security_FailureAction">Aktion nach zu vielen Fehlversuchen</string>
-      <string id="Security_FailureAction_Help">Was nach der höchsten Zahl an Fehlversuchen geschieht: nichts (nur die Wartezeit wächst), Windows sperren, abmelden oder herunterfahren.</string>
+      <string id="Security_FailureAction_Help">Was nach der höchsten Zahl an Fehlversuchen geschieht: nichts (nur die Wartezeit wächst), Windows sperren, abmelden oder herunterfahren. Abmelden und Herunterfahren beenden laufende Programme sofort, ungespeicherte Daten gehen verloren. Jeder an der Tastatur kann die Aktion mit falschen Anmeldungen auslösen. Für Mess- und Leitstandrechner „Windows sperren“ wählen.</string>
       <string id="Security_ProgressiveDelay">Wartezeit nach Fehlversuchen verlängern</string>
       <string id="Security_ProgressiveDelay_Help">Wenn aktiviert, wächst die Wartezeit ab dem dritten Fehlversuch: 2, 4, 8 … höchstens 30 Sekunden. Sie gilt über Dialoge hinweg und endet erst mit einem erfolgreichen Entsperren.</string>
       <string id="Security_RestrictCtrlAltDel">Strg+Alt+Entf einschränken</string>

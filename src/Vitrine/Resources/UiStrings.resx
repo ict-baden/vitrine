@@ -772,6 +772,9 @@
   <data name="Sec_Action" xml:space="preserve">
     <value>Action after too many failed attempts</value>
   </data>
+  <data name="Sec_Action_Desc" xml:space="preserve">
+    <value>Sign out and Shut down end running programs at once; unsaved data is lost. Anyone at the keyboard can trigger the action with wrong sign-ins. For measuring and control-room computers, choose Lock Windows.</value>
+  </data>
   <data name="Sec_ActionLock" xml:space="preserve">
     <value>Lock Windows</value>
   </data>

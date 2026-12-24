@@ -773,6 +773,9 @@
   <data name="Sec_Action" xml:space="preserve">
     <value>Acción tras demasiados intentos fallidos</value>
   </data>
+  <data name="Sec_Action_Desc" xml:space="preserve">
+    <value>Cerrar sesión y Apagar terminan de inmediato los programas en ejecución; los datos sin guardar se pierden. Cualquiera que esté ante el teclado puede provocar la acción con inicios de sesión incorrectos. En equipos de medición y de sala de control, elija Bloquear Windows.</value>
+  </data>
   <data name="Sec_ActionLock" xml:space="preserve">
     <value>Bloquear Windows</value>
   </data>

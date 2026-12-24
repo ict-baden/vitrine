@@ -17,6 +17,21 @@ public sealed class RepositoryTests
         Assert.True(missing.Count == 0, string.Join("\n", missing));
     }
 
+    [Theory]
+    [InlineData("en-US", "", "unsaved data is lost", "Lock workstation")]
+    [InlineData("de-DE", ".de", "ungespeicherte Daten gehen verloren", "Windows sperren")]
+    public void Massnahme_nach_Fehlversuchen_warnt_vor_Datenverlust(string policy, string language, string warning, string advice)
+    {
+        // Abmelden und Herunterfahren sind erzwungen; jeder an der Tastatur kann sie auslösen
+        var help = XDocument.Load(Path.Combine(RepoPaths.Root, $"policy/{policy}/Vitrine.adml")).Descendants()
+            .Single(e => e.Name.LocalName == "string" && (string?)e.Attribute("id") == "Security_FailureAction_Help").Value;
+        Assert.Contains(warning, help);
+        Assert.Contains(advice, help);
+        var card = LocalizationTests.Load(Path.Combine(RepoPaths.Root, $"src/Vitrine/Resources/UiStrings{language}.resx"))["Sec_Action_Desc"];
+        Assert.Contains(warning, card);
+        Assert.Contains("{ui:T Sec_Action_Desc}", File.ReadAllText(Path.Combine(RepoPaths.Root, "src/Vitrine/UI/SettingsWindow.xaml")));
+    }
+
     [Fact]
     public void Vitrine_laedt_keine_Startup_Hooks()
     {

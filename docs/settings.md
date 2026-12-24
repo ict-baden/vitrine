@@ -153,7 +153,7 @@ Column **Policy** = name in the English ADMX template (category as the section).
 | Setting | Type | Default | Policy | Meaning |
 |---|---|---|---|---|
 | `Security.MaxFailedAttempts` | number | `5` | Max failed attempts | After this many failed attempts `FailureAction` takes effect; `0` = never. 0–100 |
-| `Security.FailureAction` | enum | `None` | Action after too many failures | `None`, `LockWorkstation`, `LogOff`, `Shutdown` |
+| `Security.FailureAction` | enum | `None` | Action after too many failures | `None`, `LockWorkstation`, `LogOff`, `Shutdown`. The last two end running programs at once ([warning](sign-in.md#failed-attempts)) |
 | `Security.ProgressiveDelay` | boolean | `true` | Progressive delay | From the 3rd failed attempt wait 2, 4, 8 … at most 30 s |
 | `Security.RestrictCtrlAltDel` | boolean | `true` | Restrict Ctrl+Alt+Del | Hide Task Manager, Sign out, Change a password, the power button and Lock while locked; <kbd>Win</kbd>+<kbd>L</kbd> does nothing (`DisableLockWorkstation`, never overwriting a policy value). Needs the service – [Limitations › Ctrl+Alt+Del](limitations.md#ctrlaltdel) |
 | `Security.SettingsAdminOnly` | boolean | `true` | Settings for admins only | Settings only for configuration administrators (`Roles.ConfigAdmins`, by default administrators); auditors read-only. [Roles](roles-and-governance.md#roles) |

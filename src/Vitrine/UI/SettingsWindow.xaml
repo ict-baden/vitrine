@@ -404,7 +404,8 @@
                                         Description="{ui:T Sec_MaxFailed_Desc}">
                             <TextBox Style="{StaticResource NumberField}" Text="{Binding Security.MaxFailedAttempts, UpdateSourceTrigger=PropertyChanged}"/>
                         </ui:SettingCard>
-                        <ui:SettingCard Glyph="&#xE7E8;" Header="{ui:T Sec_Action}" PolicyPath="Security.FailureAction">
+                        <ui:SettingCard Glyph="&#xE7E8;" Header="{ui:T Sec_Action}" PolicyPath="Security.FailureAction"
+                                        Description="{ui:T Sec_Action_Desc}">
                             <ComboBox x:Name="FailureCombo" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Security.FailureAction}" Width="260"/>
                         </ui:SettingCard>
                         <ui:SettingCard Glyph="&#xE916;" Header="{ui:T Sec_Delay}" PolicyPath="Security.ProgressiveDelay"

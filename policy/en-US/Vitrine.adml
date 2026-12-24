@@ -82,7 +82,7 @@
       <string id="Security_FailureAction_LogOff">Log off</string>
       <string id="Security_FailureAction_Shutdown">Shut down</string>
       <string id="Security_FailureAction">Action after too many failures</string>
-      <string id="Security_FailureAction_Help">What happens after the maximum number of failed attempts: nothing (only the waiting time grows), lock Windows, sign out or shut down.</string>
+      <string id="Security_FailureAction_Help">What happens after the maximum number of failed attempts: nothing (only the waiting time grows), lock Windows, sign out or shut down. Sign out and shut down end running programs at once; unsaved data is lost. Anyone at the keyboard can trigger the action with wrong sign-ins. For measuring and control-room computers, choose Lock workstation.</string>
       <string id="Security_ProgressiveDelay">Progressive delay</string>
       <string id="Security_ProgressiveDelay_Help">If enabled, the waiting time grows from the third failed attempt: 2, 4, 8 … at most 30 seconds. It applies across dialogs and ends only with a successful unlock.</string>
       <string id="Security_RestrictCtrlAltDel">Restrict Ctrl+Alt+Del</string>

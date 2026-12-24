@@ -773,6 +773,9 @@
   <data name="Sec_Action" xml:space="preserve">
     <value>Action après un trop grand nombre d'échecs</value>
   </data>
+  <data name="Sec_Action_Desc" xml:space="preserve">
+    <value>Se déconnecter et Arrêter mettent fin immédiatement aux programmes en cours ; les données non enregistrées sont perdues. Toute personne au clavier peut déclencher l'action par des connexions erronées. Pour les postes de mesure et de salle de contrôle, choisissez Verrouiller Windows.</value>
+  </data>
   <data name="Sec_ActionLock" xml:space="preserve">
     <value>Verrouiller Windows</value>
   </data>

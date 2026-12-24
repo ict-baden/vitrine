@@ -364,11 +364,17 @@ passwords against it offline; only a long password protects it. That is why at l
 |---|---|---|
 | `Security.ProgressiveDelay` | on | waiting time from the 3rd failed attempt: 2 s, 4 s, 8 s, 16 s, then 30 s ("Please wait *N* s.", VIT-0145) |
 | `Security.MaxFailedAttempts` | 5 | after this many failed attempts the action runs (0 = never) |
-| `Security.FailureAction` | **`None`** | `LockWorkstation` (Windows lock screen), `LogOff` (forced sign-out) or `Shutdown` (immediate shutdown with the comment "Vitrine: too many failed attempts") |
+| `Security.FailureAction` | **`None`** | `LockWorkstation` (Windows lock screen; with the service the session is disconnected instead, [why](limitations.md#winl-and-other-ways-windows-locks)), `LogOff` (forced sign-out) or `Shutdown` (immediate shutdown with the comment "Vitrine: too many failed attempts") |
 
 > [!IMPORTANT]
 > Out of the box **no action** is set (`None`). Until you set `Security.FailureAction`, the only limit is the
 > growing waiting time.
+
+> [!WARNING]
+> **`LogOff` and `Shutdown` end running programs at once, and unsaved data is lost** – also a measurement or a control
+> program that Vitrine is meant to keep visible. Anyone at the keyboard can trigger the action: wrong names and passwords
+> count, and so do cancelled Microsoft or Hello sign-ins. For measuring and control-room computers use `LockWorkstation`
+> (programs keep running, the Windows password is needed) or leave it at `None`.
 
 - With an action set, the unlock dialog adds "Attempts left: *N*." when one or two attempts are left. The action is
   logged as `FailureActionTriggered` (`5 failed attempts -> LogOff`).

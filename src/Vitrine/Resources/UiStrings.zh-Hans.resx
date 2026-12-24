@@ -773,6 +773,9 @@
   <data name="Sec_Action" xml:space="preserve">
     <value>失败尝试次数过多后的操作</value>
   </data>
+  <data name="Sec_Action_Desc" xml:space="preserve">
+    <value>“注销”和“关机”会立即结束正在运行的程序，未保存的数据将丢失。任何能接触键盘的人都可以通过错误的登录触发该操作。对于测量和控制室计算机，请选择“锁定 Windows”。</value>
+  </data>
   <data name="Sec_ActionLock" xml:space="preserve">
     <value>锁定 Windows</value>
   </data>

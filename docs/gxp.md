@@ -69,6 +69,7 @@ These follow from how Vitrine behaves and belong in the operator's risk assessme
 | Topic | What applies |
 |---|---|
 | Failed attempts | `Security.FailureAction` is `None` by default – set it if you need a hard limit. The waiting time after failed attempts applies across dialogs – closing and reopening the dialog does not end it; only a successful unlock resets the counter ([Sign-in › Failed attempts](sign-in.md#failed-attempts)). |
+| Running programs | `Security.FailureAction` = `LogOff` or `Shutdown` ends running programs at once, and unsaved data is lost. Anyone at the keyboard can cause it with wrong or cancelled sign-ins, without being identified. On measuring and control-room computers use `LockWorkstation` or `None`. |
 | Entra tenant | Since 2026-10-21 Microsoft sign-in (also for signatures) works only with a tenant ID (GUID) in `Entra.TenantId` or `Entra.AllowedTenants` (VIT-0117). Every listed tenant is trusted equally. |
 | Fresh sign-in | Leave `Entra.ForceFreshSignIn` on; `Entra.MaxAuthAgeSeconds` limits the age of the sign-in (only if the token carries `auth_time`). |
 | Shared password | The shared unlock password bypasses `Unlock.Allowed` and `Unlock.AllowedDomains` and names no person. |

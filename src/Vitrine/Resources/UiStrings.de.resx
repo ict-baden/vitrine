@@ -772,6 +772,9 @@
   <data name="Sec_Action" xml:space="preserve">
     <value>Aktion nach zu vielen Fehlversuchen</value>
   </data>
+  <data name="Sec_Action_Desc" xml:space="preserve">
+    <value>Abmelden und Herunterfahren beenden laufende Programme sofort, ungespeicherte Daten gehen verloren. Jeder an der Tastatur kann die Aktion mit falschen Anmeldungen auslösen. Für Mess- und Leitstandrechner „Windows sperren“ wählen.</value>
+  </data>
   <data name="Sec_ActionLock" xml:space="preserve">
     <value>Windows sperren</value>
   </data>
