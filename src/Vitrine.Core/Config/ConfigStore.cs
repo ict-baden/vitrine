@@ -124,15 +124,59 @@ public sealed class ConfigStore
     /// <summary>Probleme beim Laden, schon mit Fehlercode (Text aus CoreStrings).</summary>
     public List<string> LoadErrors { get; } = new();
 
+    private static readonly string[] Sections = typeof(VitrineConfig).GetProperties().Select(p => p.Name).ToArray();
+
+    private volatile ConfigFingerprint _loadedFingerprint = new(null, null, null);
+    /// <summary>Gelesene Benutzerdatei; null = nicht erlaubt.</summary>
+    private volatile string? _userFile;
+
+    /// <summary>Stand der Quellen, aus denen <see cref="Current"/> kommt.</summary>
+    public ConfigFingerprint LoadedFingerprint => _loadedFingerprint;
+
+    /// <summary>
+    /// Stand der Quellen jetzt, ohne etwas zu laden (für <see cref="ConfigWatcher"/>). Als einziges hier von jedem Thread aus
+    /// aufrufbar; alles andere gehört dem Thread, der lädt.
+    /// </summary>
+    public ConfigFingerprint Fingerprint()
+    {
+        var (machine, _) = MachineFileInUse();
+        return new(PolicyFingerprint(),
+            FileFingerprint(machine, () => _guard is null ? ReadPlain(machine) : _guard.ReadProtected(machine, MaxFileBytes)),
+            _userFile is { } user ? FileFingerprint(user, () => ReadPlain(user)) : "");
+    }
+
+    private string? PolicyFingerprint()
+    {
+        // Registry-Fehler jeder Art wie in ApplyPolicy; zählt als unverändert
+        try { return ConfigFingerprint.OfPolicies(_policies, Sections); }
+        catch (Exception) { return null; }
+    }
+
+    private static string? FileFingerprint(string file, Func<string?> read)
+    {
+        try { return ConfigFingerprint.OfFile(file, read()); }
+        catch (Exception ex) when (IsUnreadable(ex)) { return null; }
+    }
+
+    /// <summary>Lädt neu und liefert, was sich an der geltenden Konfiguration geändert hat (leer = nichts).</summary>
+    public IReadOnlyList<Governance.ConfigChange> Reload()
+    {
+        var before = Current;
+        Load();
+        return Governance.ConfigDiff.Compute(before, Current);
+    }
+
     public void Load()
     {
         LoadErrors.Clear();
         _managed.Clear();
         UsesLegacyPolicy = false;
+        // Vor dem Lesen: Ändert sich danach etwas, fällt es beim nächsten Vergleich auf
+        var policies = PolicyFingerprint();
 
         var root = JsonSerializer.SerializeToNode(new VitrineConfig(), Json)!.AsObject();
 
-        MergeMachineFile(root);
+        MergeMachineFile(root, out var machineSeen);
 
         // Das speichern die Einstellungen: nur Standard + Gerät, nie die Benutzerschicht
         Editable = Deserialize(root);
@@ -140,10 +184,12 @@ public sealed class ConfigStore
         // Ob Benutzer-Konfiguration erlaubt ist, entscheiden Gerät UND Richtlinie (die Richtlinie kann sie abschalten)
         var probe = (JsonObject)root.DeepClone();
         foreach (var source in _policies) ApplyPolicy(probe, source, mark: false);
+        string? userSeen = "";
+        _userFile = null;
         if (ReadBool(probe, "Security", "AllowUserConfig"))
         {
-            var user = File.Exists(_files.User) || !File.Exists(_files.LegacyUser) ? _files.User : _files.LegacyUser;
-            MergeUserFile(root, user);
+            _userFile = File.Exists(_files.User) || !File.Exists(_files.LegacyUser) ? _files.User : _files.LegacyUser;
+            MergeUserFile(root, _userFile, out userSeen);
         }
 
         foreach (var source in _policies) ApplyPolicy(root, source, mark: true);
@@ -153,6 +199,7 @@ public sealed class ConfigStore
             LoadErrors.Add(CoreText.Error(ErrorCodes.AuthContextInvalid, invalid));
         foreach (var entry in Current.Lock.Schedule.Where(e => Schedule.NormalizeTime(e.Time) is null))
             LoadErrors.Add(CoreText.Error(ErrorCodes.ConfigEntryInvalid, "Lock.Schedule", entry.Time));
+        _loadedFingerprint = new(policies, machineSeen, userSeen);
         Changed?.Invoke(Current);
     }
 
@@ -254,16 +301,18 @@ public sealed class ConfigStore
     /// VIT-0012, ohne Rückgriff auf den letzten Stand). Nicht lesbar: der letzte gültige Stand, falls es einen gibt, und
     /// VIT-0001. Gibt es die Datei nicht mehr, gelten die Standardwerte.
     /// </summary>
-    private void MergeMachineFile(JsonObject target)
+    /// <param name="seen">Fingerabdruck des gelesenen Inhalts, auch wenn er nicht gilt; null = nicht lesbar.</param>
+    private void MergeMachineFile(JsonObject target, out string? seen)
     {
         for (int attempt = 0; ; attempt++)
         {
-            UsesLegacyMachineFile = !File.Exists(_files.Machine) && File.Exists(_files.LegacyMachine);
-            var file = UsesLegacyMachineFile ? _files.LegacyMachine : _files.Machine;
+            seen = null;
+            (var file, UsesLegacyMachineFile) = MachineFileInUse();
             bool retry = attempt < ReadRetries;
             try
             {
                 var text = _guard is null ? ReadPlain(file) : _guard.ReadProtected(file, MaxFileBytes);
+                seen = ConfigFingerprint.OfFile(file, text);
                 if (text is not null)
                 {
                     _lastMachineLayer = MergeText(target, text);
@@ -298,6 +347,9 @@ public sealed class ConfigStore
         }
     }
 
+    private (string File, bool Legacy) MachineFileInUse() =>
+        !File.Exists(_files.Machine) && File.Exists(_files.LegacyMachine) ? (_files.LegacyMachine, true) : (_files.Machine, false);
+
     private static bool IsUnreadable(Exception ex) => ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
         or InvalidOperationException or NotSupportedException or ArgumentException;
 
@@ -310,11 +362,14 @@ public sealed class ConfigStore
         return reader.ReadToEnd();
     }
 
-    private void MergeUserFile(JsonObject target, string file)
+    private void MergeUserFile(JsonObject target, string file, out string? seen)
     {
+        seen = null;
         try
         {
-            if (ReadPlain(file) is { } text) MergeText(target, text, UserSections);
+            var text = ReadPlain(file);
+            seen = ConfigFingerprint.OfFile(file, text);
+            if (text is not null) MergeText(target, text, UserSections);
         }
         catch (Exception ex) when (IsUnreadable(ex))
         {

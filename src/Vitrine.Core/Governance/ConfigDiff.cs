@@ -76,6 +76,24 @@ public static class ConfigDiff
     public static string Summary(IReadOnlyList<ConfigChange> changes) =>
         changes.Count == 0 ? "Settings saved (no changes)" : $"Settings saved: {changes.Count} change(s)";
 
+    /// <summary>Dasselbe für Änderungen von außen: neue Richtlinien, Gerätekonfiguration aus einer anderen Quelle.</summary>
+    public static string ReloadSummary(IReadOnlyList<ConfigChange> changes) => $"Configuration reloaded: {changes.Count} change(s)";
+
+    /// <summary>
+    /// Ungespeicherte Änderungen auf einen neuen gespeicherten Stand übertragen: Was in <paramref name="edit"/> gegenüber
+    /// <paramref name="saved"/> geändert wurde, bleibt, alles andere kommt aus <paramref name="current"/>. Je Einstellung, Listen
+    /// als Ganzes.
+    /// </summary>
+    public static VitrineConfig Rebase(VitrineConfig saved, VitrineConfig edit, VitrineConfig current)
+    {
+        static JsonObject Node(VitrineConfig c) => JsonSerializer.SerializeToNode(c, ConfigStore.Json)!.AsObject();
+        var (before, mine, result) = (Node(saved), Node(edit), Node(current));
+        foreach (var (section, values) in mine)
+            foreach (var (name, value) in values!.AsObject())
+                if (!JsonNode.DeepEquals(before[section]![name], value)) result[section]![name] = value?.DeepClone();
+        return result.Deserialize<VitrineConfig>(ConfigStore.Json)!;
+    }
+
     /// <summary>
     /// Data des Eintrags ConfigChanged: „reason“, „changes“ (Anzahl) und je Änderung Pfad → „alt -> neu“. Der Dienst nimmt
     /// höchstens 32 Einträge mit je 500 Zeichen an; was nicht passt, steht als Liste der Pfade unter „more“.
