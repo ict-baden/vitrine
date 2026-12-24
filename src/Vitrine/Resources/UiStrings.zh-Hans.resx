@@ -678,7 +678,7 @@
     <value>自 {0} 起 · {1}</value>
   </data>
   <data name="Overlay_HintWithMessage" xml:space="preserve">
-    <value>自 {1} 起由 {0} 锁定 · {2}</value>
+    <value>已锁定 · {0} · 自 {1} 起 · {2}</value>
   </data>
   <data name="Overlay_HowAny" xml:space="preserve">
     <value>按任意键或单击以解锁</value>

@@ -678,7 +678,7 @@
     <value>Desde {0} · {1}</value>
   </data>
   <data name="Overlay_HintWithMessage" xml:space="preserve">
-    <value>Bloqueado por {0} desde {1} · {2}</value>
+    <value>Bloqueado · {0} · desde {1} · {2}</value>
   </data>
   <data name="Overlay_HowAny" xml:space="preserve">
     <value>Pulse una tecla o haga clic para desbloquear</value>

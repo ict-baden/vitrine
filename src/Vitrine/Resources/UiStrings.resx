@@ -677,7 +677,7 @@
     <value>Since {0} · {1}</value>
   </data>
   <data name="Overlay_HintWithMessage" xml:space="preserve">
-    <value>Locked by {0} since {1} · {2}</value>
+    <value>Locked · {0} · since {1} · {2}</value>
   </data>
   <data name="Overlay_HowAny" xml:space="preserve">
     <value>Press a key or click to unlock</value>

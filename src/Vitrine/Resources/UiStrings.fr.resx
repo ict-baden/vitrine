@@ -678,7 +678,7 @@
     <value>Depuis {0} · {1}</value>
   </data>
   <data name="Overlay_HintWithMessage" xml:space="preserve">
-    <value>Verrouillé par {0} depuis {1} · {2}</value>
+    <value>Verrouillé · {0} · depuis {1} · {2}</value>
   </data>
   <data name="Overlay_HowAny" xml:space="preserve">
     <value>Appuyez sur une touche ou cliquez pour déverrouiller</value>

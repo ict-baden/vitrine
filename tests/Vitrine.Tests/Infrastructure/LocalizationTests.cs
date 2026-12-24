@@ -175,6 +175,26 @@ public sealed partial class LocalizationTests
             .ToDictionary(d => (string)d.Attribute("name")!, d => (string?)d.Element("value") ?? "");
     }
 
+    /// <summary>
+    /// Genannt ist das Windows-Konto der Sitzung, nicht wer gesperrt oder gearbeitet hat (Prüfung vom 2026-12-23: „Gesperrt von
+    /// {0}“). Mit und ohne eigenen Hinweistext steht es deshalb in derselben neutralen Form da.
+    /// </summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("de")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("zh-Hans")]
+    public void Hinweisleiste_nennt_das_Konto_nicht_als_Person_die_gesperrt_hat(string code)
+    {
+        var ui = LoadUi(code);
+        Assert.StartsWith(ui["Overlay_Title"] + " ", ui["Overlay_HintWithMessage"], StringComparison.Ordinal);
+        if (code == "de") Assert.DoesNotContain("Gesperrt von", ui["Overlay_HintWithMessage"], StringComparison.Ordinal);
+    }
+
+    private static Dictionary<string, string> LoadUi(string code) =>
+        Load(Path.Combine(RepoPaths.Root, "src/Vitrine/Resources", code == UiLanguage.Fallback ? "UiStrings.resx" : $"UiStrings.{code}.resx"));
+
     [GeneratedRegex(@"\{(\d+)(?:[,:][^}]*)?\}")]
     private static partial Regex Placeholder();
 

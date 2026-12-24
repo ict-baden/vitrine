@@ -677,7 +677,7 @@
     <value>Seit {0} · {1}</value>
   </data>
   <data name="Overlay_HintWithMessage" xml:space="preserve">
-    <value>Gesperrt von {0} seit {1} · {2}</value>
+    <value>Gesperrt · {0} · seit {1} · {2}</value>
   </data>
   <data name="Overlay_HowAny" xml:space="preserve">
     <value>Taste oder Klick zum Entsperren</value>

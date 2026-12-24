@@ -22,7 +22,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
     <td width="45%" valign="top">
       <b>Left-click</b> on the Vitrine icon opens the flyout:<br><br>
       • gear icon <i>Settings</i><br>
-      • status card: <i>Ready</i> with the shortcut hint, or <i>Locked</i> – <i>Since HH:mm</i>; below it <i>Responsible: name since HH:mm</i> (since 0.5.0)<br>
+      • status card: <i>Ready</i> with the shortcut hint, or <i>Locked</i> – <i>Since HH:mm</i>; below it <i>Responsible: name since HH:mm</i> (since 0.5.0) – with the date if it was on another day<br>
       • <i>Lock now, transparent</i><br>
       • <i>Lock, screen covered</i><br>
       • <i>Audit log</i> – opens Settings › Audit log<br>
@@ -81,7 +81,7 @@ How Vitrine is used day to day, and every page of the settings window. Labels ar
 </table>
 
 - **One overlay per monitor**, covering the whole monitor including the taskbar, placed again when the DPI changes – also with different scaling per monitor. If a monitor is plugged in or out or the resolution changes while locked, Vitrine rebuilds the overlays.
-- **Notice bar** at the bottom centre with a lock in the accent colour (*Show notice bar*, `Appearance.ShowStatusPill`). Without a notice text it shows *Locked · name* and *Since HH:mm · hint*. With a *Notice text* (`Appearance.Message`, e.g. “Measurement running – please do not touch”) that text becomes the title, followed by *Locked by name since HH:mm · hint*. The hint depends on what opens the dialog (see [Unlocking](#unlocking)).
+- **Notice bar** at the bottom centre with a lock in the accent colour (*Show notice bar*, `Appearance.ShowStatusPill`). Without a notice text it shows *Locked · name* and *Since HH:mm · hint*. With a *Notice text* (`Appearance.Message`, e.g. “Measurement running – please do not touch”) that text becomes the title, followed by *Locked · name · since HH:mm · hint*. The name is the Windows account of the session, not the person who locked or worked last. From the next day on, the date is added to the time (since 1.0.1; also in the dialog and the flyout). The hint depends on what opens the dialog (see [Unlocking](#unlocking)).
 - **Which mode?** `Appearance.Visual` sets it. *Lock now, transparent* in the flyout and *Lock now* in the right-click menu use the configured mode – if it is set to *Covered*, both lock covered. Only *Lock, screen covered* forces a mode.
 
 ## Covered areas and selected programs
