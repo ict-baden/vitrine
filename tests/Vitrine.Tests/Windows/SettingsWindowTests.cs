@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Vitrine.Abstractions;
 using Vitrine.Core.Audit;
 using Vitrine.Core.Config;
 using Vitrine.Services.Auth;
@@ -58,6 +59,7 @@ public sealed class SettingsWindowTests
         public int Closed { get; private set; }
 
         public LockController Lock => _lock;
+        public SessionInfo Session => _session;
 
         // Richtlinien (Attrappe): Pfad wie „Lock.IdleMinutes“ → Wert
         public Dictionary<string, object> Policy { get; } = [];
@@ -365,6 +367,40 @@ public sealed class SettingsWindowTests
         setup.Policy["Audit.Enabled"] = 1;
         await setup.ReloadAsync();
         Assert.Equal(["true -> false", "false -> true"], setup.Log().Skip(before + 1).Select(x => x.Data!["Audit.Enabled"]));
+    });
+
+    private static AuthOutcome Person(string user, bool administrator) =>
+        new() { Success = true, UserName = user, UserId = "S-1-5-21-1-2-3-1001", IsAdministrator = administrator, Details = new Dictionary<string, string> { ["method"] = "windows" } };
+
+    [Fact]
+    public Task Entsperrt_jemand_ohne_die_Rolle_schliessen_sich_die_Einstellungen_ohne_Frage() => WpfHost.RunAsync(async () =>
+    {
+        using var setup = new Setup();
+        var w = setup.Open();
+        bool asked = false;
+        w.AskUnsaved = () => { asked = true; return UnsavedChoice.Cancel; };
+        Edit(w).Lock.IdleMinutes = 17;
+        setup.Lock.ReportPerson(setup.Session.AsOutcome()); // dieselbe Person wie beim Öffnen
+        Assert.Equal(0, setup.Closed);
+
+        setup.Lock.ReportPerson(Person("LAB\\visitor", administrator: false));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal((1, false), (setup.Closed, asked));
+        Assert.Equal(0, setup.Store.Editable.Lock.IdleMinutes);
+    });
+
+    [Fact]
+    public Task Entsperrt_jemand_mit_der_Rolle_steht_er_ab_dann_im_Protokoll() => WpfHost.RunAsync(async () =>
+    {
+        using var setup = new Setup();
+        var w = setup.Open(UnsavedChoice.Save);
+        Edit(w).Lock.IdleMinutes = 17;
+        setup.Lock.ReportPerson(Person("LAB\\supervisor", administrator: true));
+        Assert.Equal(0, setup.Closed);
+        Assert.Equal(17, Edit(w).Lock.IdleMinutes);
+        Assert.True(await w.TryCloseAsync());
+        var saved = setup.Log().Single(e => e.Event == AuditEventType.ConfigChanged);
+        Assert.Equal(("LAB\\supervisor", "windows", "0 -> 17"), (saved.Actor, saved.Method, saved.Data!["Lock.IdleMinutes"]));
     });
 
     /// <summary>Der Hinweis auf geänderte Richtlinien ist die längste feste Meldung; sie verschwand unter den Schaltflächen.</summary>

@@ -403,11 +403,17 @@ public sealed class LockController : IDisposable
         }
         ScriptRunner.Run(Cfg.Scripts.OnUnlock, "unlock", Cfg.Scripts.TimeoutSeconds,
             new Dictionary<string, string?> { ["user"] = who.UserName, ["method"] = method });
-        LastUnlock = who.WithTokens(new Dictionary<string, string>());
-        PersonUnlocked?.Invoke(LastUnlock);
+        ReportPerson(who);
         StatusChanged?.Invoke(Status);
 
         if (ExitOnUnlock) System.Windows.Application.Current.Shutdown();
+    }
+
+    /// <summary>Merken und melden, wer entsperrt hat, ohne seine Token (internal für die Tests: Sie sperren nie).</summary>
+    internal void ReportPerson(AuthOutcome who)
+    {
+        LastUnlock = who.WithTokens(new Dictionary<string, string>());
+        PersonUnlocked?.Invoke(LastUnlock);
     }
 
     private DateTime? _foreignSince;
