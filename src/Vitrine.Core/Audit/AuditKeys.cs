@@ -65,7 +65,10 @@ public static class AuditKeyFile
 {
     public const int Version = 1;
 
-    public static string Serialize(string machine, IEnumerable<AuditPublicKey> keys, IEnumerable<AuditAnchor>? anchors = null)
+    public static string Serialize(string machine, IEnumerable<AuditPublicKey> keys, IEnumerable<AuditAnchor>? anchors = null) =>
+        Serialize(machine, keys, anchors is null ? null : new MemoryAnchorStore(anchors));
+
+    public static string Serialize(string machine, IEnumerable<AuditPublicKey> keys, IAuditAnchorStore? anchors)
     {
         var o = new JsonObject
         {
@@ -81,12 +84,22 @@ public static class AuditKeyFile
             }).ToArray()),
         };
         if (anchors is not null)
-            o["anchors"] = new JsonArray(anchors.Select(a => (JsonNode)new JsonObject { ["month"] = a.Month, ["seq"] = a.Seq, ["hash"] = a.Hash }).ToArray());
+        {
+            o["anchors"] = new JsonArray(anchors.All().Select(a =>
+            {
+                var n = new JsonObject { ["month"] = a.Month, ["seq"] = a.Seq, ["hash"] = a.Hash };
+                if (anchors.Folder(a.Month) is { } folder) n["folder"] = folder;
+                return (JsonNode)n;
+            }).ToArray());
+            // Nur nach einem Wechsel von Audit.Directory: Enden der Dateien in verlassenen Ordnern
+            if (anchors.LeavePoints() is { Count: > 0 } left)
+                o["left"] = new JsonArray(left.Select(p => (JsonNode)new JsonObject { ["month"] = p.Month, ["seq"] = p.Seq, ["hash"] = p.Hash, ["folder"] = p.Folder }).ToArray());
+        }
         return o.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     /// <summary>Liest Schlüssel (und Anker) aus der Datei. Ungültige Einträge werden übergangen; null, wenn nicht lesbar.</summary>
-    public static (string? Machine, List<AuditPublicKey> Keys, List<AuditAnchor> Anchors)? Parse(string json)
+    public static (string? Machine, List<AuditPublicKey> Keys, IReadOnlyList<AuditAnchor> Anchors, IAuditAnchorStore AnchorStore)? Parse(string json)
     {
         try
         {
@@ -101,11 +114,17 @@ public static class AuditKeyFile
                     DateTimeStyles.AssumeUniversal, out var c) ? c : null;
                 keys.Add(AuditPublicKey.From(spki, created));
             }
-            var anchors = new List<AuditAnchor>();
+            var anchors = new MemoryAnchorStore();
             foreach (var a in o["anchors"] as JsonArray ?? [])
                 if (a?["month"]?.GetValue<string>() is { } m && a["hash"]?.GetValue<string>() is { } h && a["seq"] is { } s)
-                    anchors.Add(new AuditAnchor(m, s.GetValue<long>(), h));
-            return (o["machine"]?.GetValue<string>(), keys, anchors);
+                {
+                    anchors.Set(new AuditAnchor(m, s.GetValue<long>(), h));
+                    if (a["folder"]?.GetValue<string>() is { } folder) anchors.SetFolder(m, folder);
+                }
+            foreach (var p in o["left"] as JsonArray ?? [])
+                if (p?["month"]?.GetValue<string>() is { } m && p["hash"]?.GetValue<string>() is { } h && p["seq"] is { } s && p["folder"]?.GetValue<string>() is { } folder)
+                    anchors.SetLeavePoint(new AuditLeavePoint(m, s.GetValue<long>(), h, folder));
+            return (o["machine"]?.GetValue<string>(), keys, anchors.All(), anchors);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { return null; }
     }
@@ -113,6 +132,13 @@ public static class AuditKeyFile
 
 /// <summary>Letzter vom Dienst geschriebener Eintrag eines Monats (Nummer und Hash), außerhalb der Datei gespeichert.</summary>
 public sealed record AuditAnchor(string Month, long Seq, string Hash);
+
+/// <summary>
+/// Letzter Eintrag eines Monats in einem Ordner, den der Dienst in diesem Monat verlassen hat (<c>Audit.Directory</c>
+/// geändert). Der <see cref="AuditAnchor"/> des Monats zählt im neuen Ordner weiter; ohne diese Angabe sähe die Datei im
+/// alten abgeschnitten aus.
+/// </summary>
+public sealed record AuditLeavePoint(string Month, long Seq, string Hash, string Folder);
 
 /// <summary>
 /// Anker außerhalb der Protokolldateien (Registry HKLM, nur SYSTEM darf schreiben). Damit erkennt die Prüfung ein
@@ -126,12 +152,26 @@ public interface IAuditAnchorStore
 
     /// <summary>Alle Anker, nach Monat sortiert.</summary>
     IReadOnlyList<AuditAnchor> All();
+
+    /// <summary>Ordner, in dem die Zeile des Ankers steht; null = unbekannt (vor 1.0.1 geschrieben).</summary>
+    string? Folder(string month);
+
+    void SetFolder(string month, string folder);
+
+    IReadOnlyList<AuditLeavePoint> LeavePoints();
+
+    /// <summary>Ein Eintrag je Monat und Ordner; der neue ersetzt den alten.</summary>
+    void SetLeavePoint(AuditLeavePoint point);
+
+    void RemoveLeavePoint(string month, string folder);
 }
 
 /// <summary>Anker im Speicher (Tests, Prüfung mit exportierten Ankern).</summary>
 public sealed class MemoryAnchorStore : IAuditAnchorStore
 {
     private readonly Dictionary<string, AuditAnchor> _anchors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _folders = new(StringComparer.Ordinal);
+    private readonly List<AuditLeavePoint> _left = [];
 
     public MemoryAnchorStore(IEnumerable<AuditAnchor>? anchors = null)
     {
@@ -139,11 +179,36 @@ public sealed class MemoryAnchorStore : IAuditAnchorStore
     }
 
     /// <summary>Stand einer anderen Ablage zu diesem Zeitpunkt.</summary>
-    public MemoryAnchorStore(IAuditAnchorStore source) : this(source.All()) { }
+    public MemoryAnchorStore(IAuditAnchorStore source) : this(source.All())
+    {
+        foreach (var month in _anchors.Keys)
+            if (source.Folder(month) is { } folder) _folders[month] = folder;
+        _left.AddRange(source.LeavePoints());
+    }
 
     public AuditAnchor? Get(string month) { lock (_anchors) return _anchors.GetValueOrDefault(month); }
 
     public void Set(AuditAnchor anchor) { lock (_anchors) _anchors[anchor.Month] = anchor; }
 
     public IReadOnlyList<AuditAnchor> All() { lock (_anchors) return _anchors.Values.OrderBy(a => a.Month, StringComparer.Ordinal).ToList(); }
+
+    public string? Folder(string month) { lock (_anchors) return _folders.GetValueOrDefault(month); }
+
+    public void SetFolder(string month, string folder) { lock (_anchors) _folders[month] = folder; }
+
+    public IReadOnlyList<AuditLeavePoint> LeavePoints() { lock (_anchors) return _left.ToList(); }
+
+    public void SetLeavePoint(AuditLeavePoint point)
+    {
+        lock (_anchors)
+        {
+            RemoveLeavePoint(point.Month, point.Folder);
+            _left.Add(point);
+        }
+    }
+
+    public void RemoveLeavePoint(string month, string folder)
+    {
+        lock (_anchors) _left.RemoveAll(p => p.Month == month && AuditFolderChange.Same(p.Folder, folder));
+    }
 }

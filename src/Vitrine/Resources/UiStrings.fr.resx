@@ -1134,6 +1134,9 @@ Nouvelle empreinte (SHA-256) : {0}</value>
   <data name="Event_AuditKeyRotated" xml:space="preserve">
     <value>Clé du journal changée</value>
   </data>
+  <data name="Event_AuditDirectoryChanged" xml:space="preserve">
+    <value>Dossier du journal changé</value>
+  </data>
   <data name="Event_AuditLocalMode" xml:space="preserve">
     <value>Journal écrit sans le service (non conforme Part 11)</value>
   </data>

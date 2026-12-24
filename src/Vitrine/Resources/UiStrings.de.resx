@@ -1133,6 +1133,9 @@ Neuer Fingerabdruck (SHA-256): {0}</value>
   <data name="Event_AuditKeyRotated" xml:space="preserve">
     <value>Schlüssel des Protokolls gewechselt</value>
   </data>
+  <data name="Event_AuditDirectoryChanged" xml:space="preserve">
+    <value>Protokollordner gewechselt</value>
+  </data>
   <data name="Event_AuditLocalMode" xml:space="preserve">
     <value>Protokoll ohne Dienst geschrieben (nicht Part-11-fähig)</value>
   </data>

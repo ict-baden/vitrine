@@ -13,6 +13,7 @@ the user's session without a key, as before: **not Part 11 capable** – see [Wi
 
 **Contents:** [Where the files are](#where-the-files-are) · [Format](#format) · [Events](#events) ·
 [Hash chain](#hash-chain) · [Signed audit log (format 3)](#signed-audit-log-format-3) ·
+[Changing the folder](#changing-the-folder) ·
 [Without the service (format 2)](#without-the-service-format-2) · [Verifying](#verifying) ·
 [Copy on a network share](#copy-on-a-network-share) · [Windows event log](#windows-event-log) ·
 [What the log does and does not prove](#what-the-log-does-and-does-not-prove)
@@ -98,6 +99,7 @@ Vitrine uses the standard escaping of .NET's JSON serializer: non-ASCII characte
 | `reason`, `meaning`, `requester` | signatures: as requested through the [interface](interface.md#electronic-signature) |
 | `clientProcess` | granted signatures: the process connected to the pipe, e.g. `lims.exe (PID 1234)` |
 | `truncated` | `"true"` if Vitrine had to shorten the values in `Data` further than described below, so that the entry fits into one request to the service |
+| `to`; `from`, `seq`, `hash`, `after`, `closed` | `AuditDirectoryChanged`, see [Changing the folder](#changing-the-folder) |
 | `key`, `fingerprint`, `publicKey` | `AuditFormatSwitched` and `AuditKeyRotated`: ID, SHA-256 fingerprint and public key (SubjectPublicKeyInfo, Base64) of the key that signs from here on |
 
 Plugins can add further keys through `AuthOutcome.Details`.
@@ -132,6 +134,7 @@ Vitrine does this before it sends the entry, the service again before it writes 
 | `SessionEndRefused` | Windows asked to sign out or restart while the workstation was locked; Vitrine kept the lock and refused (since 2026-10-21, see [Limitations](limitations.md)) | `Logoff` or `Shutdown` |
 | `AuditFormatSwitched` | the service writes and signs the log from here on: first signed line on the computer, or the first one after lines in format 1/2 in the same file (#15) | `Format 2 -> 3: entries are now written and signed by the service, key <id>` |
 | `AuditKeyRotated` | the service changed its key (`--rotate-audit-key`); this line is still signed with the old key | `Key <old> -> <new>` |
+| `AuditDirectoryChanged` | the service writes to another folder from here on (since 1.0.1): last line in the old folder and first line in the new one – [Changing the folder](#changing-the-folder) | `Audit log continues in <folder>`, `Audit log continued from <folder>, sequence <n>`, `Audit log moved from <folder> to <folder>, continued in the same files` |
 | `UnlockBypass` | unlocked through the [emergency sign-in](roles-and-governance.md#emergency-sign-in) (since 0.5.0); always also a warning in the Windows event log | `Locked for hh:mm:ss`; `Data.reason` = the reason, `Data.emergency` = `true` |
 | `ResponsibilityChanged` | another person than before unlocked and is now [responsible](roles-and-governance.md#responsible-person) for the computer (since 0.5.0) | `<from> -> <to>`; `Data`: `fromUser`, `fromName`, `fromMethod`, `fromSince`, `toUser`, `toName`, `method` |
 | `AuditLocalMode` | Vitrine writes the log itself, without the service – at every start in that mode, and before entries that could not be handed over to the service | `Written by the session app without the service – not Part 11 capable`, `<n> entries not delivered to the service – not Part 11 capable` |
@@ -203,7 +206,7 @@ flowchart LR
 the session and the user from the pipe handle and the token of the process that connected (only `Vitrine.exe` from the
 program folder is accepted), never from the text of the request. The app only sends the event type, `Actor`, `Method`,
 `Detail` and `Data`. Entries that only the service writes (`SignatureGranted`, `Service…`, `Agent…`,
-`SessionDisconnected`, `AuditFormatSwitched`, `AuditKeyRotated`) are refused when a session sends them; the service
+`SessionDisconnected`, `AuditFormatSwitched`, `AuditKeyRotated`, `AuditDirectoryChanged`) are refused when a session sends them; the service
 writes an `Error` entry `VIT-0315` instead.
 
 **Signature of each line.** `Sig` is an ECDSA signature (curve P-256, SHA-256, IEEE P1363 format, Base64url without
@@ -215,7 +218,8 @@ the `Prev` of the last line of the previous month. Removing, inserting or reorde
 leaves a visible gap.
 
 **Anchor outside the file.** After every line the service stores the month's last `Seq` and `Hash` under
-`HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` (value `Anchor.YYYY-MM`). Only SYSTEM may write this key. Verification on the
+`HKLM\SOFTWARE\ICT-Baden\Vitrine\Audit` (value `Anchor.YYYY-MM`; the folder of that line in `Folder.YYYY-MM`, the ends
+of files in folders it left in `Left.YYYY-MM.<id>`). Only SYSTEM may write this key. Verification on the
 computer compares the file with it, so a **cut-off end** or an older copy put back is detected (VIT-0304, VIT-0305), and
 so is a **deleted file** (VIT-0306). When the service itself finds that the end of the file does not match the anchor
 (only an administrator can cause that), it writes an `Error` entry `VIT-0316` and continues the chain from the anchor –
@@ -231,7 +235,7 @@ service.
 
 | Value | Meaning | Entries |
 |---|---|---|
-| `service` | the service's own event | `ServiceStarted`, `ServiceStopped`, `Agent…`, `SessionDisconnected`, `AuditFormatSwitched`, `AuditKeyRotated`, `FidoKeyRejected`, `FidoCloneSuspected`, its own `Error` entries |
+| `service` | the service's own event | `ServiceStarted`, `ServiceStopped`, `Agent…`, `SessionDisconnected`, `AuditFormatSwitched`, `AuditKeyRotated`, `AuditDirectoryChanged`, `FidoKeyRejected`, `FidoCloneSuspected`, its own `Error` entries |
 | `verified` | the **service checked the sign-in itself** | `SignatureGranted` with Windows password, Microsoft Entra ID or a security key; `SignatureFailed` written by the service; `FidoKeyRegistered`, `FidoKeyRevoked` (registrar checked by the service) |
 | `client` | reported by Vitrine in the session; the service vouches for time, sequence and session, **not for person or content** | `Locked`, `Unlocked`, `UnlockFailed`, `UnlockDenied`, `ConfigChanged`, `AppStarted` …; `SignatureGranted` with Windows Hello or a plugin |
 
@@ -335,6 +339,33 @@ are reported as such by the verification ("… not signed"). On a computer witho
 > [!NOTE]
 > If you switch an installation back to `SERVICE=0` in the middle of a month, Vitrine writes unsigned lines after the
 > signed ones, and verification reports VIT-0308 for that file. Expected; the following months are unsigned files.
+
+### Changing the folder
+
+When `Audit.Directory` changes (setting, policy, or because the service refuses the folder – VIT-0323), the service
+continues the same chain in the new folder, with the next entry it writes. Two signed `AuditDirectoryChanged` entries
+connect the files:
+
+- the **last line in the old folder** names the new one (`Data.to`);
+- the **first line in the new folder** names the old one (`from`), and the sequence number and hash at which the chain
+  stands (`seq`, `hash`). If the service has written to this folder before, `after` is the hash of the last line it left
+  here.
+
+Each folder can be verified on its own. A file that ends with the closing entry is complete, and the result says where
+the log goes on ("… · continues in D:\Audit"); months that are in the other folder are not reported as missing. On the
+way back, sequence number and chain may jump only at a signed `AuditDirectoryChanged` entry whose `after` is the hash of
+the line before it. The service keeps the ends of the files it left next to its anchors, so a left file that is cut off,
+changed or deleted is still reported (VIT-0304 to VIT-0306); if it is no longer as the service left it when the service
+returns, an `Error` entry VIT-0316 comes first.
+
+- **The old folder is not reachable, or users can change it** (the service then no longer writes there): there is no
+  closing entry; the first line in the new folder says so (`closed` = `false`, with the reason in `Detail`). On the
+  computer itself, and with the anchors of an export made afterwards, the old file still verifies.
+- **You move the files along with the setting:** stop the service, move all files to the new folder, change
+  `Audit.Directory`, start the service. If the newest file ends where the service stopped, it simply continues in it.
+- To verify the whole log, verify **every** folder. The network copy contains the lines of all folders as one chain.
+- Changes made with builds before 1.0.1 left no such entries; those files keep reporting VIT-0304 or VIT-0309. Builds
+  before 1.0.1 report an `AuditDirectoryChanged` line as not readable – verify with the current version.
 
 ## Without the service (format 2)
 
@@ -449,6 +480,7 @@ The text contains the event, session user, person, method, detail, sequence numb
 | 1029 | FidoKeyRevoked | Information |
 | 1030 | FidoKeyRejected | Failure Audit |
 | 1031 | FidoCloneSuspected | Warning |
+| 1032 | AuditDirectoryChanged | Information |
 
 The ID is 1000 + the number of the event type. The source must be registered, by the MSI, `deploy\install.ps1` or
 `Vitrine.exe --register-eventlog` (as administrator). Builds before 0.1.0 used the source **"Vitrine"**: if only that
@@ -497,7 +529,7 @@ start set the log folder `%ProgramData%\ICT-Baden\Vitrine\Logs` to: administrato
 permissions). SDDL: `D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;OW)`. A folder
 set with `Audit.Directory` is **not** changed by the service: the service only uses it if it and its parent folder
 belong to administrators or SYSTEM, are no junction or link and nobody else may change them – otherwise it writes to
-the default folder and logs VIT-0323. The service never writes through a junction or symbolic link (folder, log file,
+the default folder and logs VIT-0323 ([Changing the folder](#changing-the-folder)). The service never writes through a junction or symbolic link (folder, log file,
 `audit-keys.json`). When the service stops writing the log (`SERVICE=0`, or its key cannot be loaded), it gives users
 the right to create and append in the default folder again, as for an installation without the service.
 

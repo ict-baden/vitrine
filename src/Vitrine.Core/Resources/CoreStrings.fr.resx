@@ -167,6 +167,9 @@
   <data name="Audit_Unsigned" xml:space="preserve">
     <value>{0} non signées (écrites sans le service, non conformes Part 11)</value>
   </data>
+  <data name="Audit_ContinuedIn" xml:space="preserve">
+    <value>se poursuit dans {0}</value>
+  </data>
   <data name="Error_VIT0300" xml:space="preserve">
     <value>Le service de journal n’est pas joignable – les signatures électroniques sont impossibles pour le moment.</value>
   </data>

@@ -166,6 +166,9 @@
   <data name="Audit_Unsigned" xml:space="preserve">
     <value>{0} nicht signiert (ohne Dienst geschrieben, nicht Part-11-fähig)</value>
   </data>
+  <data name="Audit_ContinuedIn" xml:space="preserve">
+    <value>geht in {0} weiter</value>
+  </data>
   <data name="Error_VIT0300" xml:space="preserve">
     <value>Der Protokolldienst ist nicht erreichbar – elektronische Signaturen sind gerade nicht möglich.</value>
   </data>

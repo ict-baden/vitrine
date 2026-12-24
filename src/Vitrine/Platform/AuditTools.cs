@@ -26,7 +26,7 @@ public static class AuditTools
             if (AuditKeyFile.Parse(json) is not { } parsed)
                 return new AuditVerifyResult(false, CoreText.Error(ErrorCodes.LogNoPublicKey, keysFile), ErrorCodes.LogNoPublicKey);
             bool local = string.Equals(parsed.Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
-            IAuditAnchorStore? anchors = parsed.Anchors.Count > 0 ? new MemoryAnchorStore(parsed.Anchors) : local ? new RegistryAnchorStore() : null;
+            var anchors = parsed.Anchors.Count > 0 ? parsed.AnchorStore : local ? new RegistryAnchorStore() : null;
             o = new AuditVerifyOptions { TrustedKeys = parsed.Keys, Anchors = anchors, AnchorMachine = parsed.Machine };
         }
         else
@@ -49,6 +49,6 @@ public static class AuditTools
     public static string? ExportKeys()
     {
         var keys = AuditState.PublicKeys();
-        return keys.Count == 0 ? null : AuditKeyFile.Serialize(Environment.MachineName, keys, new RegistryAnchorStore().All());
+        return keys.Count == 0 ? null : AuditKeyFile.Serialize(Environment.MachineName, keys, new RegistryAnchorStore());
     }
 }

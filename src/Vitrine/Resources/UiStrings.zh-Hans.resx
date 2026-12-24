@@ -1134,6 +1134,9 @@
   <data name="Event_AuditKeyRotated" xml:space="preserve">
     <value>审计日志密钥已更换</value>
   </data>
+  <data name="Event_AuditDirectoryChanged" xml:space="preserve">
+    <value>审计日志文件夹已更改</value>
+  </data>
   <data name="Event_AuditLocalMode" xml:space="preserve">
     <value>未经服务写入审计日志（不符合 Part 11）</value>
   </data>

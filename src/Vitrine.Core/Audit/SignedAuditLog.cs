@@ -26,7 +26,8 @@ public sealed record AuditRecord(AuditEventType Event, string SessionUser, strin
 /// Passt das Dateiende nicht zum Anker (Ende abgeschnitten, Datei ersetzt oder gelöscht – das kann nur ein Administrator),
 /// schreibt der Dienst einen Fehler-Eintrag (VIT-0316) und setzt die Kette am Anker fort: Der Bruch bleibt beim Prüfen
 /// sichtbar. Steht am Dateiende eine Zeile im Format 1/2 (Übergang von einer älteren Version), setzt er die Kette dort fort
-/// und schreibt zuerst <see cref="AuditEventType.AuditFormatSwitched"/>.
+/// und schreibt zuerst <see cref="AuditEventType.AuditFormatSwitched"/>. Wechselt der Ordner, läuft die Kette im neuen weiter
+/// (<see cref="AuditFolderChange"/>).
 /// </summary>
 public sealed class SignedAuditLog
 {
@@ -74,6 +75,12 @@ public sealed class SignedAuditLog
         if ((File.Exists(path) || Directory.Exists(path)) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException($"{path} is a reparse point (junction or link) – not written");
     }
+
+    /// <summary>
+    /// Darf der Dienst noch in den bisherigen Ordner schreiben, wenn er ihn verlässt? Nein, wenn ihn inzwischen Benutzer ändern
+    /// können – dann bleibt der Abschlusseintrag dort weg.
+    /// </summary>
+    public Func<string, bool> MayCloseFolder { get; init; } = _ => true;
 
     /// <summary>Letzter Fehler beim Schreiben (für das Ereignisprotokoll des Dienstes), null = keiner.</summary>
     public string? LastError { get; private set; }
@@ -127,7 +134,7 @@ public sealed class SignedAuditLog
                 };
                 var (entry, _, _) = Append(file, record, now, prevHash, seq, old);
                 _keysWrittenFor = null;
-                WriteKeyFile(next);
+                WriteKeyFile(next, Path.GetDirectoryName(file)!);
                 return entry;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or
@@ -149,25 +156,161 @@ public sealed class SignedAuditLog
     /// <summary>Datei des Monats, Fortsetzung der Kette und Einträge, die vor dem eigentlichen stehen müssen (Formatwechsel, Bruch).</summary>
     private (string File, string? PrevHash, long Seq, List<AuditRecord> Pending) Prepare(DateTimeOffset now, IAuditSigner signer)
     {
-        var month = AuditFormat.MonthOf(now);
         var dir = LogDirectory;
         Directory.CreateDirectory(dir);
         RefuseReparsePoint(dir);
-        var file = Path.Combine(dir, AuditFormat.FileName(month));
+        var file = Path.Combine(dir, AuditFormat.FileName(AuditFormat.MonthOf(now)));
         RefuseReparsePoint(file);
-        WriteKeyFile(signer);
+        WriteKeyFile(signer, dir);
+        return ChangeFolder(dir, file, now, signer) ?? Continue(file, now, signer);
+    }
 
+    /// <summary>
+    /// Schreibt der Dienst ab jetzt in einen anderen Ordner als zuletzt? null = nein. Sonst im alten Ordner abschließen, die
+    /// Stelle merken und im neuen anfangen – in dieser Reihenfolge, damit ein Abbruch dazwischen beim nächsten Eintrag ohne
+    /// Schaden weitergeht.
+    /// </summary>
+    private (string File, string? PrevHash, long Seq, List<AuditRecord> Pending)? ChangeFolder(string dir, string file, DateTimeOffset now, IAuditSigner signer)
+    {
+        var all = _anchors.All();
+        if (all.Count == 0) return null;
+        var end = all.MaxBy(a => a.Seq)!;
+        if (_anchors.Folder(end.Month) is not { } old)
+        {
+            // Anker einer älteren Version: Zu ihnen gehört der Ordner, in dem ihre Dateien liegen
+            foreach (var a in all)
+                if (_anchors.Folder(a.Month) is null && File.Exists(Path.Combine(dir, AuditFormat.FileName(a.Month))))
+                    _anchors.SetFolder(a.Month, AuditFolderChange.Normalize(dir));
+            return null;
+        }
+        if (AuditFolderChange.Same(old, dir)) return null;
+
+        // Der Anfang steht hier schon, aber Anker oder Ordner sind nicht mehr dazu gekommen (Absturz)
+        if (Tail(file) is { Own: true, Entry: { } first } && AuditFolderChange.Same(AuditFolderChange.Source(first), old) &&
+            (first.Prev == end.Hash || first.Hash == end.Hash))
+        {
+            _anchors.RemoveLeavePoint(AuditFormat.MonthOf(now), dir);
+            return (file, first.Hash, first.Seq, []);
+        }
+        if (AdoptMovedFiles(old, dir, all, end))
+        {
+            var (_, hash, seq, pending) = Continue(file, now, signer);
+            pending.Add(AuditFolderChange.Moved(old, AuditFolderChange.Normalize(dir)));
+            return (file, hash, seq, pending);
+        }
+        var (last, notClosed) = CloseFolder(old, dir, now, signer);
+        return (file, last.Hash, last.Seq, OpenFolder(dir, file, old, last, notClosed));
+    }
+
+    /// <summary>
+    /// Hat der Administrator die Dateien mit umgezogen, steht das Ende der Kette schon im neuen Ordner: dort ohne Sprung
+    /// weiter. Alle Monate, deren Datei hier genau so endet, gehören jetzt zu diesem Ordner.
+    /// </summary>
+    private bool AdoptMovedFiles(string old, string dir, IReadOnlyList<AuditAnchor> all, AuditAnchor end)
+    {
+        bool EndsHere(string month, string hash) =>
+            Tail(Path.Combine(dir, AuditFormat.FileName(month))) is { Own: true, Entry: { } e } && e.Hash == hash;
+        if (!EndsHere(end.Month, end.Hash)) return false;
+        foreach (var a in all)
+            if (AuditFolderChange.Same(_anchors.Folder(a.Month), old) && EndsHere(a.Month, a.Hash))
+                _anchors.SetFolder(a.Month, AuditFolderChange.Normalize(dir));
+        foreach (var p in _anchors.LeavePoints())
+            if (AuditFolderChange.Same(p.Folder, old) && EndsHere(p.Month, p.Hash))
+            {
+                _anchors.SetLeavePoint(p with { Folder = AuditFolderChange.Normalize(dir) });
+                _anchors.RemoveLeavePoint(p.Month, p.Folder);
+            }
+        return true;
+    }
+
+    /// <summary>
+    /// Abschluss im alten Ordner, wenn er noch zu erreichen und geschützt ist, und die Stelle merken, an der er endet.
+    /// Ergebnis: Ende der Kette und der Grund, falls es keinen Abschluss gibt.
+    /// </summary>
+    private (AuditAnchor End, string? NotClosed) CloseFolder(string old, string dir, DateTimeOffset now, IAuditSigner signer)
+    {
+        string? notClosed = null;
+        try
+        {
+            if (!Directory.Exists(old)) notClosed = "folder not reachable";
+            else if (!MayCloseFolder(old)) notClosed = "users can change the folder";
+            else
+            {
+                RefuseReparsePoint(old);
+                var file = Path.Combine(old, AuditFormat.FileName(AuditFormat.MonthOf(now)));
+                RefuseReparsePoint(file);
+                var (_, hash, seq, pending) = Continue(file, now, signer);
+                // Schon abgeschlossen, aber im neuen Ordner ging es noch nicht weiter (Absturz, Schreibfehler)
+                bool closed = pending.Count == 0 && Tail(file)?.Entry is { } tail && tail.Hash == hash &&
+                              AuditFolderChange.Same(AuditFolderChange.Target(tail), dir);
+                if (closed) _anchors.Set(new AuditAnchor(AuditFormat.MonthOf(now), seq, hash!));
+                else
+                    foreach (var r in pending.Append(AuditFolderChange.Closing(AuditFolderChange.Normalize(dir))))
+                        (_, hash, seq) = Append(file, r, now, hash, seq, signer);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            notClosed = ex.Message;
+        }
+        var end = _anchors.All().MaxBy(a => a.Seq)!;
+        _anchors.SetLeavePoint(new AuditLeavePoint(end.Month, end.Seq, end.Hash, old));
+        return (end, notClosed);
+    }
+
+    /// <summary>Einträge am Anfang im neuen Ordner. Steht dort nicht mehr, was der Dienst hinterlassen hat, zuerst VIT-0316.</summary>
+    private List<AuditRecord> OpenFolder(string dir, string file, string old, AuditAnchor end, string? notClosed)
+    {
+        var month = AuditFormat.FileMonth(file)!;
+        // Letzte Zeile, die der Dienst hier geschrieben hat, falls er schon einmal in diesem Ordner war
+        var known = _anchors.LeavePoints().Where(p => AuditFolderChange.Same(p.Folder, dir)).Select(p => new AuditAnchor(p.Month, p.Seq, p.Hash))
+            .Concat(_anchors.All().Where(a => AuditFolderChange.Same(_anchors.Folder(a.Month), dir))).MaxBy(a => a.Seq);
+        var knownHere = known?.Month == month ? known : null;
+        var tail = Tail(file);
+        var pending = new List<AuditRecord>();
+        string? after = null;
+        if (knownHere is not null)
+        {
+            if (tail is { Own: true, Entry: { } e } && e.Seq == knownHere.Seq && e.Hash == knownHere.Hash) after = e.Hash;
+            else pending.Add(Problem($"{Path.GetFileName(file)} ends with {Describe(tail)}, the service left it at sequence {knownHere.Seq}"));
+        }
+        else if (tail is null) after = known?.Hash; // neue Datei, davor evtl. frühere Monate
+        else if (tail.Entry is { } e && e.V != AuditFormat.Signed) after = e.Hash; // Zeilen ohne Dienst (Format 1/2)
+        else pending.Add(Problem($"{Path.GetFileName(file)} ends with {Describe(tail)}, not written by the service in this folder"));
+        pending.Add(AuditFolderChange.Opening(old, end.Seq, end.Hash, after, notClosed));
+        return pending;
+    }
+
+    /// <param name="Entry">null = nicht lesbar.</param>
+    /// <param name="Own">Vom Dienst signiert.</param>
+    private sealed record TailLine(string Line, AuditEntry? Entry, bool Own);
+
+    /// <summary>Letzte Zeile der Datei; null, wenn es keine gibt.</summary>
+    private TailLine? Tail(string file) =>
+        File.Exists(file) && AuditLog.LastLine(file) is { } line ? new TailLine(line, AuditLog.Parse(line), IsOwnLine(line)) : null;
+
+    private static string Describe(TailLine? tail) => tail switch
+    {
+        null => "no entries",
+        { Entry: { } e } => $"sequence {e.Seq}, format {e.V ?? 1}",
+        _ => "an unreadable line",
+    };
+
+    private static AuditRecord Problem(string detail) => new(AuditEventType.Error, "SYSTEM", AuditAssurance.Service)
+    {
+        Detail = $"{ErrorCodes.ServiceAnchorMismatch} {detail}",
+        Data = new() { ["code"] = ErrorCodes.ServiceAnchorMismatch },
+    };
+
+    /// <summary>Fortsetzung im selben Ordner.</summary>
+    private (string File, string? PrevHash, long Seq, List<AuditRecord> Pending) Continue(string file, DateTimeOffset now, IAuditSigner signer)
+    {
+        var month = AuditFormat.MonthOf(now);
         var pending = new List<AuditRecord>();
         var anchor = _anchors.Get(month);
         var all = _anchors.All();
         var tailLine = File.Exists(file) ? AuditLog.LastLine(file) : null;
         var tail = tailLine is null ? null : AuditLog.Parse(tailLine);
-
-        AuditRecord Problem(string detail) => new(AuditEventType.Error, "SYSTEM", AuditAssurance.Service)
-        {
-            Detail = $"{ErrorCodes.ServiceAnchorMismatch} {detail}",
-            Data = new() { ["code"] = ErrorCodes.ServiceAnchorMismatch },
-        };
 
         if (anchor is not null)
         {
@@ -176,8 +319,7 @@ public sealed class SignedAuditLog
             if (tail is not null && tail.V == AuditFormat.Signed && IsOwnLine(tailLine!) &&
                 (tail.Seq > anchor.Seq || (tail.Seq == anchor.Seq && tail.Hash == anchor.Hash)))
                 return (file, tail.Hash, tail.Seq, pending);
-            var found = tail is not null ? $"sequence {tail.Seq}, format {tail.V ?? 1}" : tailLine is null ? "no entries" : "an unreadable line";
-            pending.Add(Problem($"{Path.GetFileName(file)} ends with {found}, the service wrote up to sequence {anchor.Seq} – continuing from there"));
+            pending.Add(Problem($"{Path.GetFileName(file)} ends with {Describe(tailLine is null ? null : new TailLine(tailLine, tail, false))}, the service wrote up to sequence {anchor.Seq} – continuing from there"));
             return (file, anchor.Hash, anchor.Seq, pending);
         }
 
@@ -264,7 +406,12 @@ public sealed class SignedAuditLog
             catch (IOException) when (attempt < 40) { Thread.Sleep(25); }
         }
         // Erst nach dem Schreiben: Ein Absturz dazwischen lässt den Anker eine Zeile zurück (das erkennt Prepare)
-        _anchors.Set(new AuditAnchor(AuditFormat.MonthOf(now), entry.Seq, entry.Hash!));
+        var month = AuditFormat.MonthOf(now);
+        _anchors.Set(new AuditAnchor(month, entry.Seq, entry.Hash!));
+        var folder = AuditFolderChange.Normalize(Path.GetDirectoryName(file)!);
+        if (!AuditFolderChange.Same(_anchors.Folder(month), folder)) _anchors.SetFolder(month, folder);
+        // Wieder hier: Das Ende dieser Datei hält ab jetzt der Anker fest
+        if (AuditFolderChange.Source(entry) is not null) _anchors.RemoveLeavePoint(month, folder);
 
         var settings = _settings();
         if (!string.IsNullOrWhiteSpace(settings.NetworkDirectory))
@@ -284,10 +431,9 @@ public sealed class SignedAuditLog
     /// Öffentliche Schlüssel als audit-keys.json neben die Protokolle (und als RECHNER-audit-keys.json in die Netzkopie),
     /// damit ein Prüfer ohne das Geheimnis prüfen kann. Einmal je Schlüssel und Ordner.
     /// </summary>
-    private void WriteKeyFile(IAuditSigner current)
+    private void WriteKeyFile(IAuditSigner current, string dir)
     {
         CopyKeyFile(current);
-        var dir = LogDirectory;
         var marker = $"{dir}|{current.PublicKey.Id}";
         if (_keysWrittenFor == marker) return;
         var json = AuditKeyFile.Serialize(_machine, _keys.PublicKeys());

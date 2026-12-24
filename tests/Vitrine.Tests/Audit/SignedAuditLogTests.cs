@@ -266,6 +266,11 @@ public sealed class SignedAuditLogTests : IDisposable
         public AuditAnchor? Get(string month) { write(); return inner.Get(month); }
         public void Set(AuditAnchor anchor) => inner.Set(anchor);
         public IReadOnlyList<AuditAnchor> All() { write(); return inner.All(); }
+        public string? Folder(string month) => inner.Folder(month);
+        public void SetFolder(string month, string folder) => inner.SetFolder(month, folder);
+        public IReadOnlyList<AuditLeavePoint> LeavePoints() => inner.LeavePoints();
+        public void SetLeavePoint(AuditLeavePoint point) => inner.SetLeavePoint(point);
+        public void RemoveLeavePoint(string month, string folder) => inner.RemoveLeavePoint(month, folder);
     }
 
     [Theory]

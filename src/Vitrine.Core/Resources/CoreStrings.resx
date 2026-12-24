@@ -167,6 +167,9 @@
   <data name="Audit_Unsigned" xml:space="preserve">
     <value>{0} not signed (written without the service, not Part 11 capable)</value>
   </data>
+  <data name="Audit_ContinuedIn" xml:space="preserve">
+    <value>continues in {0}</value>
+  </data>
   <data name="Error_VIT0300" xml:space="preserve">
     <value>The audit service is not reachable – electronic signatures are not possible right now.</value>
   </data>

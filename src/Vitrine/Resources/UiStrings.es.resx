@@ -1134,6 +1134,9 @@ Nueva huella (SHA-256): {0}</value>
   <data name="Event_AuditKeyRotated" xml:space="preserve">
     <value>Clave del registro cambiada</value>
   </data>
+  <data name="Event_AuditDirectoryChanged" xml:space="preserve">
+    <value>Carpeta del registro cambiada</value>
+  </data>
   <data name="Event_AuditLocalMode" xml:space="preserve">
     <value>Registro escrito sin el servicio (no apto para Part 11)</value>
   </data>

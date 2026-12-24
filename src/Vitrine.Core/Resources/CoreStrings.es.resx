@@ -167,6 +167,9 @@
   <data name="Audit_Unsigned" xml:space="preserve">
     <value>{0} sin firmar (escritas sin el servicio, no aptas para Part 11)</value>
   </data>
+  <data name="Audit_ContinuedIn" xml:space="preserve">
+    <value>continúa en {0}</value>
+  </data>
   <data name="Error_VIT0300" xml:space="preserve">
     <value>El servicio de registro no está disponible: ahora no se pueden realizar firmas electrónicas.</value>
   </data>

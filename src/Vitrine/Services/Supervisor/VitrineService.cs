@@ -111,7 +111,11 @@ public sealed class VitrineService : ServiceBase
             var keys = new CngAuditKeyStore();
             keys.Current();
             CheckCustomDirectory();
-            var signed = new SignedAuditLog(SignedSettings, keys, new RegistryAnchorStore(writable: true), new EventLogSink());
+            var signed = new SignedAuditLog(SignedSettings, keys, new RegistryAnchorStore(writable: true), new EventLogSink())
+            {
+                // Als SYSTEM nie mehr in einen Ordner, den inzwischen Benutzer ändern können
+                MayCloseFolder = dir => AuditState.IsDefaultLogFolder(dir) || IsProtected(dir),
+            };
             // Nur den Standardordner schützen; ein eigener Ordner (Audit.Directory) gilt nur, wenn ihn Benutzer nicht ändern können
             if (AuditState.IsDefaultLogFolder(signed.LogDirectory)) AuditState.ProtectLogFolder(signed.LogDirectory);
             AuditState.SetServiceWrites(true);
@@ -234,11 +238,16 @@ public sealed class VitrineService : ServiceBase
         bool refused = false;
         if (!AuditState.IsDefaultLogFolder(dir))
         {
-            try { refused = !new AdminOnlyFiles().DirectoryIsProtected(dir); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException) { refused = true; }
+            refused = !IsProtected(dir);
         }
         _customDirectoryRefused = refused;
         if (refused) Log(AuditEventType.Error, $"{Core.Localization.ErrorCodes.AuditDirectoryNotProtected} Audit.Directory {dir} can be changed by users – using {AppPaths.MachineLogDir}");
+    }
+
+    private static bool IsProtected(string dir)
+    {
+        try { return new AdminOnlyFiles().DirectoryIsProtected(dir); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException) { return false; }
     }
 
     /// <summary>Einstellungen für das signierte Protokoll: mit abgelehntem eigenem Ordner der Standardordner.</summary>

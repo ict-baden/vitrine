@@ -167,6 +167,9 @@
   <data name="Audit_Unsigned" xml:space="preserve">
     <value>{0} 条未签名（未经服务写入，不符合 Part 11）</value>
   </data>
+  <data name="Audit_ContinuedIn" xml:space="preserve">
+    <value>在 {0} 中继续</value>
+  </data>
   <data name="Error_VIT0300" xml:space="preserve">
     <value>无法连接审计服务——目前无法进行电子签名。</value>
   </data>

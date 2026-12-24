@@ -20,7 +20,6 @@ public static class AuditState
     public const string ServiceValue = "Service";
     public const string CurrentKeyValue = "CurrentKey";
     public const string KeyPrefix = "Key.";
-    public const string AnchorPrefix = "Anchor.";
 
     /// <summary>Schreibt laut Registry der Dienst das Protokoll? (Ob er läuft, sagt die Dienstverwaltung.)</summary>
     public static bool ServiceWrites() => Core.Service.AuditServiceDecision.ServiceWrites(ServiceValueRaw());
@@ -130,35 +129,41 @@ public static class AuditState
         string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(AppPaths.MachineLogDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>Anker unter HKLM\…\Audit, Werte „Anchor.yyyy-MM“ = „Nummer|Hash“. Ohne <c>writable</c> nur lesen (App, --verify-log).</summary>
-public sealed class RegistryAnchorStore(bool writable = false) : IAuditAnchorStore
+/// <summary>
+/// Anker und Ordner des Protokolls unter HKLM\…\Audit (<see cref="ValueAnchorStore"/>). Ohne <c>writable</c> nur lesen (App,
+/// --verify-log).
+/// </summary>
+public sealed class RegistryAnchorStore(bool writable = false) : ValueAnchorStore
 {
-    public AuditAnchor? Get(string month) => All().FirstOrDefault(a => a.Month == month);
-
-    public void Set(AuditAnchor anchor)
+    protected override IReadOnlyList<KeyValuePair<string, string>> Read()
     {
-        if (!writable) throw new InvalidOperationException("read-only");
-        using var key = Registry.LocalMachine.OpenSubKey(AppPaths.AuditStateKey, writable: true) ?? AuditState.OpenForService();
-        key.SetValue(AuditState.AnchorPrefix + anchor.Month, $"{anchor.Seq.ToString(CultureInfo.InvariantCulture)}|{anchor.Hash}", RegistryValueKind.String);
-    }
-
-    public IReadOnlyList<AuditAnchor> All()
-    {
-        var list = new List<AuditAnchor>();
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(AppPaths.AuditStateKey);
-            if (key is null) return list;
-            foreach (var name in key.GetValueNames().Where(n => n.StartsWith(AuditState.AnchorPrefix, StringComparison.Ordinal)))
-            {
-                if (key.GetValue(name) is not string v || v.Split('|') is not [var seq, var hash]) continue;
-                if (long.TryParse(seq, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
-                    list.Add(new AuditAnchor(name[AuditState.AnchorPrefix.Length..], n, hash));
-            }
+            if (key is null) return [];
+            var values = new List<KeyValuePair<string, string>>();
+            foreach (var name in key.GetValueNames())
+                if (key.GetValue(name) is string v) values.Add(new(name, v));
+            return values;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-        return list.OrderBy(a => a.Month, StringComparer.Ordinal).ToList();
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return []; }
     }
+
+    protected override void Write(string name, string value)
+    {
+        using var key = Writable();
+        key.SetValue(name, value, RegistryValueKind.String);
+    }
+
+    protected override void Delete(string name)
+    {
+        using var key = Writable();
+        key.DeleteValue(name, throwOnMissingValue: false);
+    }
+
+    private RegistryKey Writable() => writable
+        ? Registry.LocalMachine.OpenSubKey(AppPaths.AuditStateKey, writable: true) ?? AuditState.OpenForService()
+        : throw new InvalidOperationException("read-only");
 }
 
 /// <summary>

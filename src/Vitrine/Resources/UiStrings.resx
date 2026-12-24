@@ -1133,6 +1133,9 @@ New fingerprint (SHA-256): {0}</value>
   <data name="Event_AuditKeyRotated" xml:space="preserve">
     <value>Key of the audit log changed</value>
   </data>
+  <data name="Event_AuditDirectoryChanged" xml:space="preserve">
+    <value>Audit log folder changed</value>
+  </data>
   <data name="Event_AuditLocalMode" xml:space="preserve">
     <value>Audit log written without the service (not Part 11 capable)</value>
   </data>

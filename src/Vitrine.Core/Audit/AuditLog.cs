@@ -76,6 +76,11 @@ public enum AuditEventType
     FidoKeyRejected,
     /// <summary>Signaturzähler eines Schlüssels nicht gestiegen – möglicherweise kopiert (nur der Dienst; Ereignis-ID 1031).</summary>
     FidoCloneSuspected,
+    /// <summary>
+    /// Protokollordner gewechselt (Audit.Directory; nur der Dienst; Ereignis-ID 1032): als letzte Zeile im alten Ordner
+    /// (Data: to) und als erste im neuen (Data: from, seq, hash, after, closed) – <see cref="AuditFolderChange"/>.
+    /// </summary>
+    AuditDirectoryChanged,
 }
 
 /// <summary>

@@ -78,6 +78,9 @@ public sealed record AuditVerifyResult(bool Ok, string Message, string? Code = n
     public long LastSeq { get; init; }
     public string? LastHash { get; init; }
     public IReadOnlyList<string> Fingerprints { get; init; } = [];
+
+    /// <summary>Das Protokoll geht in einem anderen Ordner weiter (<see cref="AuditFolderChange"/>), null = nein.</summary>
+    public string? ContinuedIn { get; init; }
 }
 
 /// <summary>
@@ -91,6 +94,9 @@ public sealed record AuditVerifyResult(bool Ok, string Message, string? Code = n
 /// <item>nach der ersten signierten Zeile keine unsignierte mehr (VIT-0308): erkennt angehängte Zeilen im alten Format;</item>
 /// <item>erste Zeile setzt die Datei des Vormonats fort (VIT-0309), mit den Ankern des Dienstes: Ende nicht abgeschnitten
 /// (VIT-0304), Anker passt (VIT-0305), keine Monatsdatei fehlt (VIT-0306).</item>
+/// <item>nach einem Wechsel des Ordners (<see cref="AuditFolderChange"/>): Nummer und Kette springen nur an einem signierten
+/// Anfangseintrag und nur, wenn er den Hash der Zeile davor nennt; das Ende einer verlassenen Datei prüft statt des Ankers
+/// die Stelle, die der Dienst beim Verlassen festgehalten hat.</item>
 /// </list>
 /// Formate 1 und 2 werden wie bisher geprüft (Hash-Kette ohne Schlüssel) und als nicht signiert gemeldet.
 /// </summary>
@@ -122,13 +128,16 @@ public static class AuditVerifier
             last = r;
         }
         if (last is null) return Fail(ErrorCodes.LogFileUnreadable, dir);
-        return Success(entries, signed, fingerprints.Distinct().ToList(), last.LastSeq, last.LastHash, files.Count);
+        return Success(entries, signed, fingerprints.Distinct().ToList(), last.LastSeq, last.LastHash, last.ContinuedIn);
     }
 
     private static AuditVerifyResult VerifyFile(string file, AuditVerifyOptions o, bool checkMissingMonths)
     {
         var month = AuditFormat.FileMonth(file);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(file)) ?? ".";
         var trusted = new Dictionary<string, AuditPublicKey>(StringComparer.Ordinal);
+        // Reihenfolge der Schlüssel, ältester zuerst
+        var keyOrder = new List<string>();
         bool keysChosen = false;
         // Schlüssel, der gerade signiert: Ein anderer gilt erst nach einem von ihm signierten AuditKeyRotated
         string? currentKey = null;
@@ -140,6 +149,7 @@ public static class AuditVerifier
         string? machine = null;
         bool foreignMachine = false;
         var seen = new Dictionary<long, string>();
+        AuditEntry? lastEntry = null;
         try
         {
             foreach (var raw in AuditLog.ReadSnapshot(file))
@@ -173,7 +183,8 @@ public static class AuditVerifier
                         o.PreferredKeys.Count > 0 && string.Equals(e.Machine, o.PreferredKeysMachine, StringComparison.OrdinalIgnoreCase) ? o.PreferredKeys
                         : o.KeysNextToFile ? KeysFor(file, o)
                         : o.TrustedKeys;
-                    foreach (var k in keys) trusted[k.Id] = k;
+                    foreach (var k in keys)
+                        if (trusted.TryAdd(k.Id, k)) keyOrder.Add(k.Id);
                     // Setzt die Datei den Vormonat fort, gilt dessen letzter Schlüssel weiter
                     currentKey = PreviousSibling(file) is { } prior && AuditLog.LastLine(prior) is { } priorLine &&
                                  AuditLog.Parse(priorLine) is { V: AuditFormat.Signed } priorTail
@@ -184,8 +195,12 @@ public static class AuditVerifier
                 if (trusted.Count == 0) return Fail(ErrorCodes.LogNoPublicKey, Path.GetFileName(file));
                 if (!trusted.TryGetValue(e.Key, out var key)) return Fail(ErrorCodes.LogUnknownKey, n, e.Seq, e.Key);
                 if (!key.Verify(bytes, parts.Sig)) return Fail(ErrorCodes.LogSignatureInvalid, n, e.Seq);
+                // Anfang nach einem Ordnerwechsel: In der Zwischenzeit können Einträge und Schlüssel dazugekommen sein
+                bool opens = AuditFolderChange.Source(e) is not null;
+                var after = opens ? e.Data!.GetValueOrDefault(AuditFolderChange.After) : null;
                 // Jeder vertraute Schlüssel darf nicht jede Zeile signieren: nur der aktuelle (z. B. kein alter, ausgemusterter)
-                if (currentKey is not null && e.Key != currentKey) return Fail(ErrorCodes.LogKeyNotCurrent, n, e.Seq, e.Key, currentKey);
+                if (currentKey is not null && e.Key != currentKey && !(opens && keyOrder.IndexOf(e.Key) > keyOrder.IndexOf(currentKey)))
+                    return Fail(ErrorCodes.LogKeyNotCurrent, n, e.Seq, e.Key, currentKey);
                 currentKey = e.Key;
                 if (!used.Contains(key.Fingerprint)) used.Add(key.Fingerprint);
 
@@ -198,17 +213,25 @@ public static class AuditVerifier
                     if (e.Prev is not null && PreviousSibling(file) is { } before)
                     {
                         var tail = AuditLog.LastLine(before) is { } t ? AuditLog.Parse(t) : null;
-                        if (tail is null || tail.Hash != e.Prev || tail.Seq != e.Seq - 1)
+                        bool continues = tail is not null && tail.Hash == e.Prev && tail.Seq == e.Seq - 1;
+                        // Aus einem anderen Ordner: Der Vorgänger steht dort; hier war „after“ die letzte Zeile (fehlt nur, wenn
+                        // der Dienst vorher nie in diesem Ordner war)
+                        if (!continues && !(opens && (after is null || tail?.Hash == after)))
                             return Fail(ErrorCodes.LogPreviousFileMismatch, AuditFormat.FileMonth(before));
                     }
                     // Auf dem Rechner selbst: Ohne früheren Monat beginnt die erste signierte Datei ohne Vorgänger – sonst
                     // fehlt ihr Anfang
-                    else if (e.Prev is not null && month is not null && o.Anchors is not null &&
+                    else if (e.Prev is not null && month is not null && o.Anchors is not null && !opens &&
                              string.Equals(e.Machine, o.AnchorMachine, StringComparison.OrdinalIgnoreCase) &&
-                             !o.Anchors.All().Any(a => string.CompareOrdinal(a.Month, month) < 0))
+                             !ExpectedIn(folder, o.Anchors).Any(a => string.CompareOrdinal(a.Month, month) < 0))
                         return Fail(ErrorCodes.LogPreviousFileMismatch, AuditFormat.PreviousMonth(month));
                 }
-                else if (e.Prev != prev) return Fail(ErrorCodes.LogChainBroken, n, e.Seq);
+                else if (e.Prev != prev)
+                {
+                    // Zurück in diesem Ordner: Der Sprung gilt nur direkt hinter der Zeile, die der Dienst hier zuletzt schrieb
+                    if (after is null || after != prev) return Fail(ErrorCodes.LogChainBroken, n, e.Seq);
+                    if (inSigned && e.Seq <= prevSeq) return Fail(ErrorCodes.LogSequenceGap, n, e.Seq, prevSeq);
+                }
                 else if (inSigned ? e.Seq != prevSeq + 1 : e.Seq <= prevSeq) return Fail(ErrorCodes.LogSequenceGap, n, e.Seq, prevSeq);
 
                 // Schlüsselwechsel: Der neue Schlüssel gilt, weil ein vertrauter ihn hier signiert hat
@@ -219,7 +242,7 @@ public static class AuditVerifier
                         var next = AuditPublicKey.From(Convert.FromBase64String(pk));
                         if (next.Id == e.Data.GetValueOrDefault("key"))
                         {
-                            trusted.TryAdd(next.Id, next);
+                            if (trusted.TryAdd(next.Id, next)) keyOrder.Add(next.Id);
                             currentKey = next.Id;
                         }
                     }
@@ -233,6 +256,7 @@ public static class AuditVerifier
                 signed++;
                 prev = e.Hash;
                 prevSeq = e.Seq;
+                lastEntry = e;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -243,16 +267,51 @@ public static class AuditVerifier
         // Anker des Dienstes: nur auf dem Rechner, der die Einträge geschrieben hat
         bool anchorsApply = o.Anchors is not null && month is not null && !foreignMachine &&
                             (machine is null || string.Equals(machine, o.AnchorMachine, StringComparison.OrdinalIgnoreCase));
-        if (anchorsApply && o.Anchors!.Get(month!) is { } anchor)
+        AuditVerifyResult? CheckEnd(long seq, string hash) =>
+            prevSeq < seq || !inSigned ? Fail(ErrorCodes.LogTruncated, inSigned ? prevSeq : 0, seq, month)
+            : !seen.TryGetValue(seq, out var h) || h != hash ? Fail(ErrorCodes.LogAnchorMismatch, seq)
+            : null;
+        var continuedIn = AuditFolderChange.Target(lastEntry);
+        if (anchorsApply)
         {
-            if (prevSeq < anchor.Seq || !inSigned) return Fail(ErrorCodes.LogTruncated, inSigned ? prevSeq : 0, anchor.Seq, month);
-            if (!seen.TryGetValue(anchor.Seq, out var h) || h != anchor.Hash) return Fail(ErrorCodes.LogAnchorMismatch, anchor.Seq);
+            var ends = EndsFor(month!, folder, o.Anchors!);
+            var problems = ends.Select(e => CheckEnd(e.Seq, e.Hash)).ToList();
+            if (problems.Count > 0 && problems.All(p => p is not null)) return problems[0]!;
+            // Verlassen, ohne dass der Abschluss möglich war
+            if (problems.Count > 0 && ends[problems.IndexOf(null)].Left) continuedIn ??= o.Anchors!.Folder(month!);
         }
-        if (checkMissingMonths && anchorsApply && Path.GetDirectoryName(Path.GetFullPath(file)) is { } dir &&
-            MissingMonth(dir, o, null, Prefix(file)) is { } missing)
-            return missing;
+        if (checkMissingMonths && anchorsApply && MissingMonth(folder, o, null, Prefix(file)) is { } missing) return missing;
 
-        return Success(n, signed, used, prevSeq, prev, 1);
+        return Success(n, signed, used, prevSeq, prev, continuedIn);
+    }
+
+    /// <summary>
+    /// Wo die Datei des Monats in diesem Ordner enden muss: am Anker, wenn das Ende des Monats hier steht, sonst an der Stelle,
+    /// an der der Dienst den Ordner verlassen hat. Für einen Ordner, in den er nie schrieb (Kopie, Archiv, Netzkopie), kommt
+    /// jedes dieser Enden in Frage.
+    /// </summary>
+    private static List<(long Seq, string Hash, bool Left)> EndsFor(string month, string folder, IAuditAnchorStore anchors)
+    {
+        var ends = new List<(long, string, bool)>();
+        if (anchors.Get(month) is { } anchor) ends.Add((anchor.Seq, anchor.Hash, false));
+        var left = anchors.LeavePoints().Where(p => p.Month == month).ToList();
+        if (left.Count == 0 || AuditFolderChange.Same(anchors.Folder(month), folder)) return ends;
+        if (!Folders(anchors).Any(f => AuditFolderChange.Same(f, folder))) ends.AddRange(left.Select(p => (p.Seq, p.Hash, true)));
+        else if (left.Find(p => AuditFolderChange.Same(p.Folder, folder)) is { } here) return [(here.Seq, here.Hash, true)];
+        return ends;
+    }
+
+    /// <summary>Ordner, in die der Dienst geschrieben hat; der jetzige zuerst.</summary>
+    private static List<string> Folders(IAuditAnchorStore anchors) =>
+        anchors.All().OrderByDescending(a => a.Seq).Select(a => anchors.Folder(a.Month)).OfType<string>()
+            .Concat(anchors.LeavePoints().Select(p => p.Folder)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Monate, deren Datei in diesem Ordner liegen muss. Ohne Angabe des Ordners (Anker vor 1.0.1) jeder.</summary>
+    private static IEnumerable<AuditAnchor> ExpectedIn(string folder, IAuditAnchorStore anchors)
+    {
+        var left = anchors.LeavePoints();
+        return anchors.All().Where(a => anchors.Folder(a.Month) is not { } f || AuditFolderChange.Same(f, folder) ||
+                                        left.Any(p => p.Month == a.Month && AuditFolderChange.Same(p.Folder, folder)));
     }
 
     private static IReadOnlyList<AuditPublicKey> KeysFor(string file, AuditVerifyOptions o)
@@ -310,7 +369,10 @@ public static class AuditVerifier
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Monat mit Anker, aber ohne Datei im Ordner: VIT-0306.</summary>
+    /// <summary>
+    /// Monat mit Anker, aber ohne Datei im Ordner: VIT-0306. Eine Kopie muss vollständig sein wie einer der Ordner, in die der
+    /// Dienst schrieb.
+    /// </summary>
     private static AuditVerifyResult? MissingMonth(string dir, AuditVerifyOptions o, List<string>? files, string prefix = "")
     {
         if (o.Anchors is null) return null;
@@ -318,8 +380,10 @@ public static class AuditVerifier
         {
             var present = (files ?? Directory.EnumerateFiles(dir, prefix + "audit-*.jsonl").ToList())
                 .Select(AuditFormat.FileMonth).OfType<string>().ToHashSet(StringComparer.Ordinal);
-            foreach (var a in o.Anchors.All())
-                if (!present.Contains(a.Month)) return Fail(ErrorCodes.LogFileMissing, a.Month, a.Seq);
+            var folders = Folders(o.Anchors);
+            if (folders.Count == 0 || folders.Any(f => AuditFolderChange.Same(f, dir))) folders = [dir];
+            var missing = folders.Select(f => ExpectedIn(f, o.Anchors).FirstOrDefault(a => !present.Contains(a.Month))).ToList();
+            if (missing.TrueForAll(a => a is not null)) return Fail(ErrorCodes.LogFileMissing, missing[0]!.Month, missing[0]!.Seq);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return null;
@@ -327,11 +391,12 @@ public static class AuditVerifier
 
     private static AuditVerifyResult Fail(string code, params object?[] args) => new(false, CoreText.Error(code, args), code);
 
-    private static AuditVerifyResult Success(long n, long signed, IReadOnlyList<string> fingerprints, long lastSeq, string? lastHash, int files)
+    private static AuditVerifyResult Success(long n, long signed, IReadOnlyList<string> fingerprints, long lastSeq, string? lastHash, string? continuedIn)
     {
         var msg = CoreText.F("Audit_ChainComplete", n);
         if (signed > 0) msg += " · " + CoreText.F("Audit_Signed", signed, string.Join(", ", fingerprints.Select(f => f[..16])));
         if (n - signed > 0) msg += " · " + CoreText.F("Audit_Unsigned", n - signed);
-        return new(true, msg) { Entries = n, SignedEntries = signed, Fingerprints = fingerprints, LastSeq = lastSeq, LastHash = lastHash };
+        if (continuedIn is not null) msg += " · " + CoreText.F("Audit_ContinuedIn", continuedIn);
+        return new(true, msg) { Entries = n, SignedEntries = signed, Fingerprints = fingerprints, LastSeq = lastSeq, LastHash = lastHash, ContinuedIn = continuedIn };
     }
 }
